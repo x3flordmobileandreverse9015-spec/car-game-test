@@ -2,27 +2,33 @@
 <html lang="pt-BR">
 <head>
   <meta charset="UTF-8" />
-  <title>Transmissão de Tela + Chat Multiplayer</title>
-  <script src="https://unpkg.com"></script>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Transmissão de Tela Multiplayer (Host P2P)</title>
+  <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
   <style>
-    body { font-family: sans-serif; background: #121214; color: #e1e1e6; margin: 0; padding: 20px; display: flex; justify-content: center; }
-    .container { width: 100%; max-width: 1000px; }
-    .card { background: #202024; padding: 20px; border-radius: 8px; margin-bottom: 16px; }
+    * { box-sizing: border-box; }
+    body { font-family: system-ui, sans-serif; background: #121214; color: #e1e1e6; margin: 0; padding: 20px; display: flex; justify-content: center; }
+    .container { width: 100%; max-width: 1100px; }
+    .card { background: #202024; padding: 20px; border-radius: 8px; margin-bottom: 16px; border: 1px solid #29292e; }
     .hidden { display: none !important; }
     input, button { padding: 10px 14px; border-radius: 6px; border: none; font-size: 15px; }
     input { background: #121214; color: #fff; border: 1px solid #323238; }
-    button { background: #8257e5; color: #fff; cursor: pointer; font-weight: bold; }
-    button:hover { background: #996dff; }
+    button { background: #8257e5; color: #fff; cursor: pointer; font-weight: bold; transition: 0.2s; }
+    button:hover:not(:disabled) { background: #996dff; }
+    button:disabled { opacity: 0.5; cursor: not-allowed; }
     button.danger { background: #e55757; }
-    .room-layout { display: grid; grid-template-columns: 2fr 1fr; gap: 16px; }
-    video { width: 100%; background: #000; border-radius: 8px; min-height: 360px; }
-    .chat-box { display: flex; flex-direction: column; height: 420px; background: #121214; border-radius: 8px; padding: 10px; }
-    .messages { flex: 1; overflow-y: auto; margin-bottom: 10px; font-size: 14px; }
-    .messages div { margin-bottom: 6px; padding: 6px 8px; background: #202024; border-radius: 4px; }
-    .chat-input { display: flex; gap: 6px; }
+    button.danger:hover { background: #ff6b6b; }
+    .room-layout { display: grid; grid-template-columns: 2.2fr 1fr; gap: 16px; }
+    video { width: 100%; background: #000; border-radius: 8px; min-height: 400px; max-height: 70vh; }
+    .chat-box { display: flex; flex-direction: column; height: 460px; background: #121214; border-radius: 8px; padding: 12px; }
+    .messages { flex: 1; overflow-y: auto; margin-bottom: 10px; font-size: 14px; display: flex; flex-direction: column; gap: 6px; }
+    .msg { padding: 8px 10px; background: #202024; border-radius: 6px; word-break: break-word; }
+    .msg.sys { background: transparent; color: #a8a8b3; font-style: italic; padding: 2px 4px; font-size: 13px; }
+    .chat-input { display: flex; gap: 8px; }
     .chat-input input { flex: 1; }
-    .code-badge { background: #29292e; padding: 6px 12px; border-radius: 4px; font-family: monospace; font-size: 18px; color: #04d361; user-select: all; }
-    @media (max-width: 768px) { .room-layout { grid-template-columns: 1fr; } }
+    .code-badge { background: #121214; padding: 6px 12px; border-radius: 6px; font-family: monospace; font-size: 18px; color: #04d361; border: 1px solid #323238; user-select: all; }
+    .badge-role { background: #29292e; padding: 4px 10px; border-radius: 4px; font-size: 13px; color: #a8a8b3; margin-left: 8px; }
+    @media (max-width: 800px) { .room-layout { grid-template-columns: 1fr; } }
   </style>
 </head>
 <body>
@@ -30,42 +36,46 @@
 <div class="container">
   <!-- LOBBY -->
   <div id="lobby" class="card">
-    <h2>Lobby</h2>
+    <h2 style="margin-top: 0;">Sala de Transmissão Multiplayer</h2>
     <div style="margin-bottom: 16px;">
-      <input type="text" id="username" placeholder="Seu apelido" value="Jogador" />
+      <label style="display:block; margin-bottom: 6px; font-size: 14px; color: #a8a8b3;">Seu Apelido:</label>
+      <input type="text" id="username" placeholder="Digite seu nome" value="Jogador" maxlength="20" />
     </div>
+
     <div style="display: flex; gap: 12px; flex-wrap: wrap; align-items: center;">
-      <button id="createBtn">Criar Sala</button>
-      <span>ou</span>
-      <input type="text" id="joinCodeInput" placeholder="Código da sala" />
+      <button id="createBtn">Criar Sala (Ser Host)</button>
+      <span style="color: #a8a8b3;">ou</span>
+      <input type="text" id="joinCodeInput" placeholder="Cole o código da sala" style="text-transform: uppercase;" />
       <button id="joinBtn">Entrar na Sala</button>
     </div>
-    <p id="status" style="color: #a8a8b3; margin-top: 12px;"></p>
+    <p id="status" style="color: #ff6b6b; margin-top: 14px; min-height: 20px;"></p>
   </div>
 
   <!-- SALA -->
   <div id="room" class="hidden">
-    <div class="card" style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px;">
+    <div class="card" style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px;">
       <div>
-        Código da Sala: <span id="roomCodeDisplay" class="code-badge">---</span>
+        Código: <span id="roomCodeDisplay" class="code-badge">---</span>
+        <span id="roleDisplay" class="badge-role">---</span>
+        <span id="usersCount" class="badge-role">1 na sala</span>
       </div>
-      <div>
+      <div id="hostControls" class="hidden">
         <button id="shareScreenBtn">Transmitir Tela Inteira</button>
         <button id="stopScreenBtn" class="danger hidden">Parar Transmissão</button>
       </div>
     </div>
 
     <div class="room-layout">
-      <!-- VÍDEO DA TELA -->
-      <div class="card">
-        <video id="remoteVideo" autoplay playsinline controls></video>
+      <!-- VÍDEO -->
+      <div class="card" style="padding: 12px; display: flex; align-items: center; justify-content: center;">
+        <video id="screenVideo" autoplay playsinline controls></video>
       </div>
 
       <!-- CHAT -->
       <div class="card chat-box">
         <div id="messages" class="messages"></div>
         <div class="chat-input">
-          <input type="text" id="chatInput" placeholder="Digite uma mensagem..." />
+          <input type="text" id="chatInput" placeholder="Mensagem..." />
           <button id="sendBtn">Enviar</button>
         </div>
       </div>
@@ -74,124 +84,225 @@
 </div>
 
 <script>
+  const PEER_CONFIG = {
+    config: {
+      iceServers: [
+        { urls: "stun:stun.l.google.com:19302" },
+        { urls: "stun:stun1.l.google.com:19302" }
+      ]
+    }
+  };
+
   let peer = null;
-  let conn = null;
+  let isHost = false;
+  let hostConn = null;
+  let guestConnections = [];
+  let activeCalls = [];
   let localStream = null;
-  let remotePeerId = null;
 
   const lobbyEl = document.getElementById("lobby");
   const roomEl = document.getElementById("room");
   const statusEl = document.getElementById("status");
   const roomCodeDisplay = document.getElementById("roomCodeDisplay");
+  const roleDisplay = document.getElementById("roleDisplay");
+  const usersCountEl = document.getElementById("usersCount");
+  const hostControls = document.getElementById("hostControls");
   const messagesEl = document.getElementById("messages");
-  const remoteVideo = document.getElementById("remoteVideo");
+  const screenVideo = document.getElementById("screenVideo");
   const shareScreenBtn = document.getElementById("shareScreenBtn");
   const stopScreenBtn = document.getElementById("stopScreenBtn");
 
-  function generateRoomCode() {
-    return "SALA-" + Math.random().toString(36).substring(2, 7).toUpperCase();
+  function getUsername() {
+    return document.getElementById("username").value.trim() || "Anônimo";
   }
 
-  function addMessage(sender, text) {
+  function generateRoomCode() {
+    const chars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+    let code = "SALA-";
+    for (let i = 0; i < 5; i++) {
+      code += chars.charAt(Math.floor(Math.random() * chars.length));
+    }
+    return code;
+  }
+
+  function addMessage(sender, text, isSystem = false) {
     const div = document.createElement("div");
-    div.innerHTML = `<strong>${sender}:</strong> ${text}`;
+    div.className = isSystem ? "msg sys" : "msg";
+    if (isSystem) {
+      div.textContent = text;
+    } else {
+      const strong = document.createElement("strong");
+      strong.textContent = sender + ": ";
+      div.appendChild(strong);
+      div.appendChild(document.createTextNode(text));
+    }
     messagesEl.appendChild(div);
     messagesEl.scrollTop = messagesEl.scrollHeight;
   }
 
-  function setupDataConnection(connection) {
-    conn = connection;
-    remotePeerId = conn.peer;
+  function updateHostUserCount() {
+    const total = guestConnections.filter(c => c.open).length + 1;
+    usersCountEl.textContent = `${total} na sala`;
+    broadcastData({ type: "count", total });
+  }
 
-    conn.on("open", () => {
-      addMessage("Sistema", "Conectado com sucesso!");
-    });
-
-    conn.on("data", (data) => {
-      if (data.type === "chat") {
-        addMessage(data.sender, data.text);
+  function broadcastData(payload, excludePeerId = null) {
+    guestConnections.forEach(conn => {
+      if (conn.open && conn.peer !== excludePeerId) {
+        conn.send(payload);
       }
-    });
-
-    conn.on("close", () => {
-      addMessage("Sistema", "O outro usuário saiu da sala.");
     });
   }
 
-  function initPeer(customId = null) {
-    peer = customId ? new Peer(customId) : new Peer();
+  // ==================== CRIAR SALA (HOST) ====================
+  document.getElementById("createBtn").addEventListener("click", () => {
+    if (typeof Peer === "undefined") {
+      statusEl.textContent = "Erro: Biblioteca PeerJS não carregou. Verifique sua internet.";
+      return;
+    }
+
+    isHost = true;
+    statusEl.style.color = "#a8a8b3";
+    statusEl.textContent = "Conectando ao servidor e criando sala...";
+    document.getElementById("createBtn").disabled = true;
+
+    const code = generateRoomCode();
+    peer = new Peer(code, PEER_CONFIG);
 
     peer.on("open", (id) => {
       lobbyEl.classList.add("hidden");
       roomEl.classList.remove("hidden");
-      roomCodeDisplay.textContent = customId || id;
-      addMessage("Sistema", "Sala pronta. Aguardando conexão...");
+      hostControls.classList.remove("hidden");
+      roomCodeDisplay.textContent = id;
+      roleDisplay.textContent = "Host (Dono da Sala)";
+      addMessage("", `Sala criada! Compartilhe o código ${id} com seus amigos.`, true);
     });
 
-    // Recebe conexão de dados (chat)
-    peer.on("connection", (connection) => {
-      setupDataConnection(connection);
-    });
+    peer.on("connection", (conn) => {
+      guestConnections.push(conn);
 
-    // Recebe transmissão de vídeo (tela)
-    peer.on("call", (call) => {
-      call.answer(); // Responde sem enviar vídeo de volta
-      call.on("stream", (stream) => {
-        remoteVideo.srcObject = stream;
-        addMessage("Sistema", "Recebendo transmissão de tela.");
+      conn.on("open", () => {
+        updateHostUserCount();
+        if (localStream) {
+          const call = peer.call(conn.peer, localStream);
+          activeCalls.push(call);
+        }
+      });
+
+      conn.on("data", (data) => {
+        if (data.type === "join") {
+          const msg = `${data.name} entrou na sala.`;
+          addMessage("", msg, true);
+          broadcastData({ type: "sys", text: msg });
+          updateHostUserCount();
+        } else if (data.type === "chat") {
+          addMessage(data.sender, data.text);
+          broadcastData(data, conn.peer);
+        }
+      });
+
+      conn.on("close", () => {
+        guestConnections = guestConnections.filter(c => c.peer !== conn.peer);
+        const msg = "Um participante saiu da sala.";
+        addMessage("", msg, true);
+        broadcastData({ type: "sys", text: msg });
+        updateHostUserCount();
       });
     });
 
     peer.on("error", (err) => {
-      statusEl.textContent = "Erro: " + err.type;
+      document.getElementById("createBtn").disabled = false;
+      statusEl.style.color = "#ff6b6b";
+      statusEl.textContent = "Erro ao criar sala (" + err.type + "). Tente novamente.";
     });
-  }
-
-  // Criar sala
-  document.getElementById("createBtn").addEventListener("click", () => {
-    statusEl.textContent = "Criando sala...";
-    const code = generateRoomCode();
-    initPeer(code);
   });
 
-  // Entrar na sala
+  // ==================== ENTRAR NA SALA (CONVIDADO) ====================
   document.getElementById("joinBtn").addEventListener("click", () => {
     const targetCode = document.getElementById("joinCodeInput").value.trim().toUpperCase();
-    if (!targetCode) return alert("Digite o código da sala!");
+    if (!targetCode) {
+      statusEl.textContent = "Digite o código da sala primeiro!";
+      return;
+    }
 
-    statusEl.textContent = "Entrando na sala...";
-    peer = new Peer();
+    isHost = false;
+    statusEl.style.color = "#a8a8b3";
+    statusEl.textContent = "Procurando sala " + targetCode + "...";
+    document.getElementById("joinBtn").disabled = true;
+
+    peer = new Peer(PEER_CONFIG);
 
     peer.on("open", () => {
-      const connection = peer.connect(targetCode);
-      setupDataConnection(connection);
-      lobbyEl.classList.add("hidden");
-      roomEl.classList.remove("hidden");
-      roomCodeDisplay.textContent = targetCode;
+      hostConn = peer.connect(targetCode, { reliable: true });
+
+      const timeout = setTimeout(() => {
+        if (!hostConn.open) {
+          document.getElementById("joinBtn").disabled = false;
+          statusEl.style.color = "#ff6b6b";
+          statusEl.textContent = "Sala não encontrada ou Host offline. Confira o código.";
+        }
+      }, 8000);
+
+      hostConn.on("open", () => {
+        clearTimeout(timeout);
+        lobbyEl.classList.add("hidden");
+        roomEl.classList.remove("hidden");
+        roomCodeDisplay.textContent = targetCode;
+        roleDisplay.textContent = "Espectador";
+        addMessage("", "Conectado à sala do Host!", true);
+        hostConn.send({ type: "join", name: getUsername() });
+      });
+
+      hostConn.on("data", (data) => {
+        if (data.type === "chat") {
+          addMessage(data.sender, data.text);
+        } else if (data.type === "sys") {
+          addMessage("", data.text, true);
+        } else if (data.type === "count") {
+          usersCountEl.textContent = `${data.total} na sala`;
+        } else if (data.type === "stream-stopped") {
+          screenVideo.srcObject = null;
+          addMessage("", "O Host encerrou a transmissão de tela.", true);
+        }
+      });
+
+      hostConn.on("close", () => {
+        addMessage("", "O Host fechou a sala.", true);
+        screenVideo.srcObject = null;
+      });
     });
 
     peer.on("call", (call) => {
       call.answer();
       call.on("stream", (stream) => {
-        remoteVideo.srcObject = stream;
-        addMessage("Sistema", "Recebendo transmissão de tela.");
+        screenVideo.srcObject = stream;
+        addMessage("", "Recebendo transmissão de tela do Host!", true);
       });
     });
 
     peer.on("error", (err) => {
-      statusEl.textContent = "Não foi possível entrar: " + err.type;
+      document.getElementById("joinBtn").disabled = false;
+      statusEl.style.color = "#ff6b6b";
+      statusEl.textContent = "Erro ao conectar (" + err.type + "). Verifique o código.";
     });
   });
 
-  // Enviar mensagem no chat
+  // ==================== CHAT ====================
   function sendChat() {
     const input = document.getElementById("chatInput");
     const text = input.value.trim();
-    const sender = document.getElementById("username").value.trim() || "Anônimo";
-    if (!text || !conn || !conn.open) return;
+    if (!text) return;
 
-    conn.send({ type: "chat", sender, text });
-    addMessage(sender + " (você)", text);
+    const sender = getUsername();
+
+    if (isHost) {
+      addMessage(sender + " (Host)", text);
+      broadcastData({ type: "chat", sender: sender + " (Host)", text });
+    } else if (hostConn && hostConn.open) {
+      addMessage(sender, text);
+      hostConn.send({ type: "chat", sender, text });
+    }
+
     input.value = "";
   }
 
@@ -200,43 +311,49 @@
     if (e.key === "Enter") sendChat();
   });
 
-  // Transmitir tela inteira
+  // ==================== TRANSMISSÃO DE TELA (APENAS HOST) ====================
   shareScreenBtn.addEventListener("click", async () => {
-    if (!remotePeerId) {
-      return alert("Espere alguém entrar na sala antes de transmitir!");
-    }
-
     try {
       localStream = await navigator.mediaDevices.getDisplayMedia({
         video: { frameRate: 30 },
         audio: true
       });
 
-      // Mostra prévia local e envia para o outro jogador
-      remoteVideo.srcObject = localStream;
-      remoteVideo.muted = true; // Evita eco no próprio PC
-      peer.call(remotePeerId, localStream);
+      screenVideo.srcObject = localStream;
+      screenVideo.muted = true;
+
+      guestConnections.forEach(conn => {
+        if (conn.open) {
+          const call = peer.call(conn.peer, localStream);
+          activeCalls.push(call);
+        }
+      });
 
       shareScreenBtn.classList.add("hidden");
       stopScreenBtn.classList.remove("hidden");
-      addMessage("Sistema", "Você começou a transmitir sua tela.");
+      addMessage("", "Você iniciou a transmissão de tela.", true);
 
       localStream.getVideoTracks()[0].addEventListener("ended", stopScreen);
     } catch (err) {
-      console.error(err);
+      console.error("Captura cancelada ou bloqueada:", err);
     }
   });
 
   function stopScreen() {
     if (localStream) {
-      localStream.getTracks().forEach((t) => t.stop());
+      localStream.getTracks().forEach(track => track.stop());
       localStream = null;
     }
-    remoteVideo.srcObject = null;
-    remoteVideo.muted = false;
+    activeCalls.forEach(call => call.close());
+    activeCalls = [];
+
+    screenVideo.srcObject = null;
+    screenVideo.muted = false;
     shareScreenBtn.classList.remove("hidden");
     stopScreenBtn.classList.add("hidden");
-    addMessage("Sistema", "Transmissão encerrada.");
+
+    broadcastData({ type: "stream-stopped" });
+    addMessage("", "Transmissão encerrada.", true);
   }
 
   stopScreenBtn.addEventListener("click", stopScreen);
