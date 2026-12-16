@@ -1,1342 +1,1786 @@
 <!DOCTYPE html>
-<html lang="pt-BR">
+<html lang="pt-BR" class="dark">
 <head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>CordStream — Voice, Chat & Screen Share</title>
-  <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
-  <style>
-    :root {
-      --bg-tertiary: #1e1f22;
-      --bg-secondary: #2b2d31;
-      --bg-primary: #313338;
-      --bg-floating: #111214;
-      --bg-modifier-hover: #35373c;
-      --bg-modifier-selected: #404249;
-      --text-normal: #f2f3f5;
-      --text-muted: #949ba4;
-      --brand: #5865f2;
-      --brand-hover: #4752c4;
-      --green: #23a55a;
-      --red: #da373c;
-      --red-hover: #a12828;
-      --yellow: #f0b232;
-    }
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>NexusCord 3D - Comunidade & Voz</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Three.js -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <!-- FontAwesome Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <!-- Google Fonts: Inter -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 
-    * { box-sizing: border-box; margin: 0; padding: 0; }
-    body {
-      font-family: 'gg sans', 'Noto Sans', 'Helvetica Neue', Helvetica, Arial, sans-serif;
-      background-color: var(--bg-tertiary);
-      color: var(--text-normal);
-      height: 100vh;
-      overflow: hidden;
-      display: flex;
-    }
-    .hidden { display: none !important; }
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                    },
+                    colors: {
+                        discord: {
+                            bg: '#313338',
+                            sidebar: '#2b2d31',
+                            servers: '#1e1f22',
+                            userpanel: '#232428',
+                            hover: '#35373c',
+                            active: '#404249',
+                            blurple: '#5865f2',
+                            blurpleHover: '#4752c4',
+                            green: '#23a559',
+                            red: '#da373c',
+                            yellow: '#f0b232',
+                            text: '#dbdee1',
+                            muted: '#949ba4',
+                            input: '#383a40'
+                        }
+                    }
+                }
+            }
+        }
+    </script>
 
-    /* ==================== LOGIN / PROFILE SETUP ==================== */
-    #loginScreen {
-      position: fixed; inset: 0;
-      background: radial-gradient(circle at top left, #2c3163, var(--bg-tertiary) 65%);
-      display: flex; align-items: center; justify-content: center;
-      z-index: 100; padding: 16px;
-    }
-    .login-card {
-      background: var(--bg-primary);
-      width: 100%; max-width: 440px;
-      border-radius: 8px; padding: 28px;
-      box-shadow: 0 8px 24px rgba(0,0,0,0.45);
-    }
-    .login-card h1 { font-size: 22px; text-align: center; margin-bottom: 6px; }
-    .login-card p { color: var(--text-muted); font-size: 14px; text-align: center; margin-bottom: 20px; }
+    <style>
+        * {
+            box-sizing: border-box;
+            user-select: none;
+        }
+        body, html {
+            margin: 0;
+            padding: 0;
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+            background-color: #1e1f22;
+            color: #dbdee1;
+            font-family: 'Inter', sans-serif;
+        }
+        /* Permitir seleção de texto nas mensagens e inputs */
+        .selectable, input, textarea {
+            user-select: text;
+        }
 
-    .pfp-preview-wrap {
-      display: flex; flex-direction: column; align-items: center; gap: 10px; margin-bottom: 18px;
-    }
-    .pfp-circle {
-      width: 84px; height: 84px; border-radius: 50%;
-      background: var(--bg-tertiary);
-      border: 3px solid var(--bg-secondary);
-      overflow: hidden; display: flex; align-items: center; justify-content: center;
-      font-size: 28px; font-weight: bold; color: var(--text-muted);
-      position: relative;
-    }
-    .pfp-circle img { width: 100%; height: 100%; object-fit: cover; }
+        /* Canvas 3D de Fundo */
+        #bg-canvas {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: 0;
+            pointer-events: none;
+        }
 
-    .form-group { margin-bottom: 14px; }
-    .form-group label {
-      display: block; font-size: 12px; font-weight: 700;
-      text-transform: uppercase; color: var(--text-muted); margin-bottom: 6px;
-    }
-    input[type="text"] {
-      width: 100%; padding: 10px 12px; border-radius: 4px;
-      border: 1px solid #1e1f22; background: var(--bg-tertiary);
-      color: var(--text-normal); font-size: 15px; outline: none;
-    }
-    input[type="text"]:focus { border-color: var(--brand); }
+        /* Efeito 3D nos Cards de Chamada */
+        .voice-card-3d {
+            transform-style: preserve-3d;
+            transition: transform 0.25s cubic-bezier(0.23, 1, 0.32, 1), box-shadow 0.25s ease, border-color 0.2s ease;
+            perspective: 1000px;
+        }
+        .voice-card-3d:hover {
+            transform: translateY(-4px) scale(1.02);
+            box-shadow: 0 15px 30px -5px rgba(0, 0, 0, 0.5), 0 0 15px rgba(88, 101, 242, 0.3);
+        }
 
-    .paste-zone {
-      border: 1px dashed #4e5058; border-radius: 6px; padding: 10px;
-      text-align: center; font-size: 12px; color: var(--text-muted);
-      background: var(--bg-secondary); cursor: pointer; transition: 0.2s;
-    }
-    .paste-zone:hover { border-color: var(--brand); color: var(--text-normal); }
+        /* Borda pulsante verde ao falar */
+        .speaking-ring {
+            box-shadow: 0 0 0 3px #23a559, 0 0 20px rgba(35, 165, 89, 0.6);
+            border-color: #23a559 !important;
+        }
 
-    .btn {
-      padding: 10px 16px; border-radius: 4px; border: none;
-      font-size: 14px; font-weight: 600; cursor: pointer;
-      color: #fff; background: var(--brand); transition: 0.15s;
-      display: inline-flex; align-items: center; justify-content: center; gap: 6px;
-    }
-    .btn:hover:not(:disabled) { background: var(--brand-hover); }
-    .btn:disabled { opacity: 0.5; cursor: not-allowed; }
-    .btn-full { width: 100%; padding: 12px; font-size: 15px; }
-    .btn-green { background: var(--green); }
-    .btn-green:hover:not(:disabled) { background: #1d8849; }
-    .btn-red { background: var(--red); }
-    .btn-red:hover:not(:disabled) { background: var(--red-hover); }
-    .btn-secondary { background: #4e5058; }
-    .btn-secondary:hover:not(:disabled) { background: #6d6f78; }
+        /* Custom Scrollbar estilo Discord */
+        ::-webkit-scrollbar {
+            width: 8px;
+            height: 8px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #2b2d31;
+            border-radius: 4px;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #1a1b1e;
+            border-radius: 4px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #111214;
+        }
 
-    /* ==================== LOBBY SCREEN ==================== */
-    #lobbyScreen {
-      width: 100%; height: 100%; display: flex; align-items: center; justify-content: center;
-      padding: 16px;
-    }
-    .lobby-card {
-      background: var(--bg-primary); width: 100%; max-width: 480px;
-      border-radius: 8px; padding: 24px; box-shadow: 0 8px 24px rgba(0,0,0,0.4);
-    }
-    .user-banner {
-      display: flex; align-items: center; justify-content: space-between;
-      background: var(--bg-secondary); padding: 10px 14px; border-radius: 6px; margin-bottom: 20px;
-    }
-    .user-banner-info { display: flex; align-items: center; gap: 10px; }
-    .avatar-sm {
-      width: 38px; height: 38px; border-radius: 50%; object-fit: cover;
-      background: var(--brand); display: flex; align-items: center; justify-content: center;
-      font-weight: bold; font-size: 15px; flex-shrink: 0; overflow: hidden;
-    }
-    .avatar-sm img { width: 100%; height: 100%; object-fit: cover; }
+        /* Glassmorphism sutil sobre o 3D */
+        .glass-panel {
+            background: rgba(49, 51, 56, 0.88);
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+        }
+        .glass-sidebar {
+            background: rgba(43, 45, 49, 0.92);
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+        }
+        .glass-servers {
+            background: rgba(30, 31, 34, 0.95);
+        }
 
-    .divider {
-      display: flex; align-items: center; text-align: center;
-      color: var(--text-muted); font-size: 12px; margin: 16px 0; font-weight: 700;
-    }
-    .divider::before, .divider::after {
-      content: ''; flex: 1; border-bottom: 1px solid #3f4147;
-    }
-    .divider:not(:empty)::before { margin-right: 10px; }
-    .divider:not(:empty)::after { margin-left: 10px; }
-
-    /* ==================== DISCORD APP LAYOUT ==================== */
-    #appScreen { display: flex; width: 100%; height: 100vh; }
-
-    /* Server Rail */
-    .server-rail {
-      width: 72px; background: var(--bg-tertiary);
-      display: flex; flex-direction: column; align-items: center;
-      padding: 12px 0; gap: 8px; flex-shrink: 0;
-    }
-    .server-icon {
-      width: 48px; height: 48px; border-radius: 50%;
-      background: var(--bg-primary); color: var(--text-normal);
-      display: flex; align-items: center; justify-content: center;
-      font-weight: 700; font-size: 18px; cursor: pointer;
-      transition: 0.2s; position: relative;
-    }
-    .server-icon.active, .server-icon:hover {
-      border-radius: 16px; background: var(--brand); color: #fff;
-    }
-    .server-icon.leave-rail:hover { background: var(--red); }
-    .rail-sep { width: 32px; height: 2px; background: #35363c; border-radius: 1px; }
-
-    /* Channels Sidebar */
-    .channels-sidebar {
-      width: 240px; background: var(--bg-secondary);
-      display: flex; flex-direction: column; flex-shrink: 0;
-    }
-    .room-header {
-      height: 48px; padding: 0 16px; border-bottom: 1px solid #1f2023;
-      display: flex; align-items: center; justify-content: space-between;
-      font-weight: 700; font-size: 15px;
-    }
-    .code-copy {
-      font-family: monospace; font-size: 13px; background: var(--bg-tertiary);
-      padding: 4px 8px; border-radius: 4px; color: #04d361; cursor: pointer;
-      border: 1px solid #3f4147;
-    }
-    .code-copy:hover { border-color: #04d361; }
-
-    .channels-list { flex: 1; padding: 12px 8px; overflow-y: auto; }
-    .cat-title {
-      font-size: 11px; font-weight: 700; text-transform: uppercase;
-      color: var(--text-muted); padding: 8px 8px 4px; letter-spacing: 0.5px;
-    }
-    .channel-item {
-      display: flex; align-items: center; gap: 8px;
-      padding: 7px 10px; border-radius: 4px; cursor: pointer;
-      color: var(--text-muted); font-size: 15px; font-weight: 500; margin-bottom: 2px;
-    }
-    .channel-item:hover { background: var(--bg-modifier-hover); color: var(--text-normal); }
-    .channel-item.active { background: var(--bg-modifier-selected); color: #fff; }
-    .unread-dot {
-      width: 8px; height: 8px; border-radius: 50%; background: #fff; margin-left: auto;
-    }
-
-    /* Voice Users under Voice Channel */
-    .voice-users-list { padding-left: 24px; display: flex; flex-direction: column; gap: 4px; margin-top: 4px; }
-    .voice-user-row {
-      display: flex; align-items: center; gap: 8px; padding: 4px 6px; border-radius: 4px; font-size: 13px; color: var(--text-muted);
-    }
-    .voice-avatar-wrap {
-      width: 26px; height: 26px; border-radius: 50%; position: relative;
-      border: 2px solid transparent; transition: border-color 0.08s ease, box-shadow 0.08s ease;
-      flex-shrink: 0;
-    }
-    .voice-avatar-wrap img, .voice-avatar-fallback {
-      width: 100%; height: 100%; border-radius: 50%; object-fit: cover;
-      display: flex; align-items: center; justify-content: center;
-      background: var(--brand); color: #fff; font-size: 11px; font-weight: bold;
-    }
-    /* GREEN SPEAKING RING */
-    .speaking-ring {
-      border-color: var(--green) !important;
-      box-shadow: 0 0 0 2px rgba(35, 165, 90, 0.45);
-    }
-
-    /* Bottom Voice Connection & User Panel */
-    .voice-status-bar {
-      background: #232428; padding: 8px 10px; border-bottom: 1px solid #1f2023;
-      display: flex; flex-direction: column; gap: 6px;
-    }
-    .voice-status-top {
-      display: flex; align-items: center; justify-content: space-between;
-      font-size: 12px; color: var(--green); font-weight: 700;
-    }
-    .voice-actions { display: flex; gap: 6px; }
-    .voice-actions button { flex: 1; padding: 6px; font-size: 12px; }
-
-    .user-panel {
-      height: 54px; background: #232428; padding: 0 10px;
-      display: flex; align-items: center; justify-content: space-between; gap: 6px;
-    }
-    .user-panel-left { display: flex; align-items: center; gap: 8px; min-width: 0; }
-    .user-panel-avatar {
-      width: 34px; height: 34px; border-radius: 50%;
-      border: 2.5px solid transparent; transition: 0.08s;
-      flex-shrink: 0; overflow: hidden; background: var(--brand);
-      display: flex; align-items: center; justify-content: center; font-weight: bold;
-    }
-    .user-panel-avatar img { width: 100%; height: 100%; object-fit: cover; }
-    .user-panel-name { font-size: 13px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-    .user-panel-tag { font-size: 11px; color: var(--text-muted); }
-
-    .icon-btn {
-      background: transparent; border: none; color: var(--text-muted);
-      width: 32px; height: 32px; border-radius: 4px; cursor: pointer;
-      display: flex; align-items: center; justify-content: center; font-size: 16px;
-    }
-    .icon-btn:hover { background: var(--bg-modifier-hover); color: var(--text-normal); }
-    .icon-btn.muted-active { color: var(--red); }
-
-    /* Main Content Area */
-    .main-area {
-      flex: 1; background: var(--bg-primary);
-      display: flex; flex-direction: column; min-width: 0;
-    }
-    .top-bar {
-      height: 48px; padding: 0 16px; border-bottom: 1px solid #1f2023;
-      display: flex; align-items: center; justify-content: space-between; gap: 10px;
-      flex-shrink: 0;
-    }
-    .top-bar-title { display: flex; align-items: center; gap: 8px; font-weight: 700; font-size: 16px; }
-    .top-bar-controls { display: flex; align-items: center; gap: 8px; }
-
-    /* Screen Share Stage */
-    .stream-stage {
-      background: #000; border-bottom: 1px solid #1f2023;
-      display: flex; flex-direction: column; align-items: center; justify-content: center;
-      position: relative; max-height: 55vh;
-    }
-    .stream-stage video {
-      width: 100%; max-height: 50vh; object-fit: contain; background: #000;
-    }
-    .stream-badge {
-      position: absolute; top: 10px; left: 10px;
-      background: var(--red); color: #fff; font-size: 11px; font-weight: 800;
-      padding: 3px 8px; border-radius: 4px; text-transform: uppercase;
-    }
-
-    /* Chat Area */
-    .chat-messages {
-      flex: 1; overflow-y: auto; padding: 16px;
-      display: flex; flex-direction: column; gap: 14px;
-    }
-    .chat-row { display: flex; gap: 12px; align-items: flex-start; }
-    .chat-row-avatar {
-      width: 40px; height: 40px; border-radius: 50%; flex-shrink: 0;
-      background: var(--brand); overflow: hidden; display: flex; align-items: center; justify-content: center;
-      font-weight: bold; font-size: 15px; border: 2px solid transparent;
-    }
-    .chat-row-avatar img { width: 100%; height: 100%; object-fit: cover; }
-    .chat-row-body { flex: 1; min-width: 0; }
-    .chat-row-header { display: flex; align-items: baseline; gap: 8px; margin-bottom: 3px; }
-    .chat-author { font-weight: 600; font-size: 15px; color: #fff; }
-    .host-tag {
-      background: var(--brand); color: #fff; font-size: 10px;
-      padding: 1px 5px; border-radius: 3px; font-weight: 700; text-transform: uppercase;
-    }
-    .chat-time { font-size: 11px; color: var(--text-muted); }
-    .chat-text { font-size: 15px; line-height: 1.38; color: #dbdee1; word-wrap: break-word; }
-    .sys-msg { font-size: 13px; color: var(--text-muted); display: flex; align-items: center; gap: 6px; }
-
-    .chat-input-wrap { padding: 0 16px 20px; flex-shrink: 0; }
-    .chat-input-box {
-      background: #383a40; border-radius: 8px; padding: 4px 12px;
-      display: flex; align-items: center; gap: 8px;
-    }
-    .chat-input-box input {
-      flex: 1; background: transparent; border: none; color: var(--text-normal);
-      padding: 10px 4px; font-size: 15px; outline: none;
-    }
-
-    /* Members Sidebar */
-    .members-sidebar {
-      width: 220px; background: var(--bg-secondary);
-      padding: 16px 10px; overflow-y: auto; flex-shrink: 0;
-    }
-    .member-item {
-      display: flex; align-items: center; gap: 10px;
-      padding: 6px 8px; border-radius: 4px; margin-bottom: 4px;
-    }
-    .member-item:hover { background: var(--bg-modifier-hover); }
-    .member-avatar {
-      width: 32px; height: 32px; border-radius: 50%; position: relative;
-      border: 2.5px solid transparent; transition: 0.08s;
-      background: var(--brand); display: flex; align-items: center; justify-content: center;
-      font-size: 13px; font-weight: bold; flex-shrink: 0;
-    }
-    .member-avatar img { width: 100%; height: 100%; border-radius: 50%; object-fit: cover; }
-
-    select {
-      background: var(--bg-tertiary); color: var(--text-normal);
-      border: 1px solid #3f4147; padding: 6px 8px; border-radius: 4px; font-size: 12px;
-    }
-
-    @media (max-width: 900px) {
-      .members-sidebar { display: none; }
-      .channels-sidebar { width: 200px; }
-    }
-  </style>
+        /* Animações */
+        @keyframes pulseGlow {
+            0%, 100% { opacity: 0.7; }
+            50% { opacity: 1; }
+        }
+        .live-badge {
+            animation: pulseGlow 1.5s infinite;
+        }
+    </style>
 </head>
-<body>
-
-  <!-- ==================== 1. LOGIN / PERFIL SALVO ==================== -->
-  <div id="loginScreen">
-    <div class="login-card">
-      <h1>Criar / Entrar no Perfil</h1>
-      <p>Seu nome e foto ficam salvos automaticamente no navegador.</p>
-
-      <div class="pfp-preview-wrap">
-        <div class="pfp-circle" id="loginPfpPreview">?</div>
-        <div class="paste-zone" id="pasteZone" tabindex="0">
-          Clique aqui e pressione <strong>Ctrl + V</strong> para colar uma imagem<br/>
-          ou <label for="pfpFileInput" style="color: #5865f2; text-decoration: underline; cursor: pointer;">escolher arquivo</label>
-        </div>
-        <input type="file" id="pfpFileInput" accept="image/*" class="hidden" />
-      </div>
-
-      <div class="form-group">
-        <label>Link da Foto (opcional)</label>
-        <input type="text" id="pfpUrlInput" placeholder="https://exemplo.com/sua-foto.png" />
-      </div>
-
-      <div class="form-group">
-        <label>Nome de Usuário</label>
-        <input type="text" id="loginNameInput" placeholder="Ex: player1" maxlength="20" />
-      </div>
-
-      <button class="btn btn-full" id="saveProfileBtn">Entrar no Lobby</button>
-    </div>
-  </div>
-
-  <!-- ==================== 2. LOBBY ==================== -->
-  <div id="lobbyScreen" class="hidden">
-    <div class="lobby-card">
-      <div class="user-banner">
-        <div class="user-banner-info">
-          <div class="avatar-sm" id="lobbyAvatar"></div>
-          <div>
-            <div style="font-weight: 700;" id="lobbyUsername">Usuário</div>
-            <div style="font-size: 12px; color: var(--green);">● Online</div>
-          </div>
-        </div>
-        <button class="btn btn-secondary" id="editProfileBtn" style="padding: 6px 10px; font-size: 12px;">Editar Perfil</button>
-      </div>
-
-      <button class="btn btn-full" id="createRoomBtn">Criar Nova Sala (Ser Host)</button>
-
-      <div class="divider">OU ENTRE COM CÓDIGO</div>
-
-      <div style="display: flex; gap: 8px;">
-        <input type="text" id="joinCodeInput" placeholder="Ex: SALA-8X2K9" style="text-transform: uppercase;" />
-        <button class="btn btn-green" id="joinRoomBtn">Entrar</button>
-      </div>
-      <p id="lobbyStatus" style="color: #ff6b6b; font-size: 13px; margin-top: 12px; min-height: 18px;"></p>
-    </div>
-  </div>
-
-  <!-- ==================== 3. INTERFACE ESTILO DISCORD ==================== -->
-  <div id="appScreen" class="hidden">
-    <!-- Barra Lateral de Servidores -->
-    <div class="server-rail">
-      <div class="server-icon active" title="Sala Atual">CS</div>
-      <div class="rail-sep"></div>
-      <div class="server-icon leave-rail" id="railLeaveBtn" title="Sair da Sala">🚪</div>
-    </div>
-
-    <!-- Barra de Canais -->
-    <div class="channels-sidebar">
-      <div class="room-header">
-        <span id="roomTitleHeader">Sala</span>
-        <span class="code-copy" id="copyCodeBtn" title="Clique para copiar o código">---</span>
-      </div>
-
-      <div class="channels-list">
-        <div class="cat-title">Canais de Texto</div>
-        <div class="channel-item active" data-channel="geral">
-          <span>#</span> geral
-          <span class="unread-dot hidden" id="unread-geral"></span>
-        </div>
-        <div class="channel-item" data-channel="clips-links">
-          <span>#</span> clips-e-links
-          <span class="unread-dot hidden" id="unread-clips-links"></span>
-        </div>
-        <div class="channel-item" data-channel="off-topic">
-          <span>#</span> off-topic
-          <span class="unread-dot hidden" id="unread-off-topic"></span>
-        </div>
-
-        <div class="cat-title" style="margin-top: 14px;">Canais de Voz</div>
-        <div class="channel-item" id="joinVoiceChannelBtn">
-          <span>🔊</span> Call Geral
-        </div>
-        <div class="voice-users-list" id="voiceUsersList"></div>
-      </div>
-
-      <!-- Barra de Status da Call -->
-      <div class="voice-status-bar hidden" id="voiceStatusBar">
-        <div class="voice-status-top">
-          <span>🟢 Voz Conectada</span>
-          <span style="color: var(--text-muted); font-size: 11px;">WebRTC P2P</span>
-        </div>
-        <div class="voice-actions">
-          <button class="btn btn-secondary" id="toggleMicBtn">🎙️ Mutar</button>
-          <button class="btn btn-red" id="leaveVoiceBtn">Desconectar</button>
-        </div>
-      </div>
-
-      <!-- Painel Inferior do Usuário -->
-      <div class="user-panel">
-        <div class="user-panel-left">
-          <div class="user-panel-avatar" id="bottomUserAvatar"></div>
-          <div style="min-width: 0;">
-            <div class="user-panel-name" id="bottomUserName">User</div>
-            <div class="user-panel-tag" id="bottomUserRole">Membro</div>
-          </div>
-        </div>
-        <div style="display: flex; gap: 2px;">
-          <button class="icon-btn" id="quickCallBtn" title="Entrar na Ligação de Voz">📞</button>
-          <button class="icon-btn" id="leaveRoomBtn" title="Sair da Sala" style="color: #ff6b6b;">🚪</button>
-        </div>
-      </div>
-    </div>
-
-    <!-- Área Principal (Tela + Chat) -->
-    <div class="main-area">
-      <div class="top-bar">
-        <div class="top-bar-title">
-          <span style="color: var(--text-muted);">#</span>
-          <span id="activeChannelTitle">geral</span>
-        </div>
-
-        <div class="top-bar-controls">
-          <select id="qualitySelect" title="Qualidade da Transmissão">
-            <option value="720p30">720p 30fps (Leve)</option>
-            <option value="1080p30" selected>1080p 30fps (Padrão)</option>
-            <option value="1080p60">1080p 60fps (Fluido)</option>
-          </select>
-          <button class="btn btn-green" id="shareScreenBtn">🖥️ Transmitir Tela</button>
-          <button class="btn btn-red hidden" id="stopScreenBtn">⏹️ Parar Tela</button>
-          <button class="btn btn-red" id="topLeaveBtn">Sair da Sala</button>
-        </div>
-      </div>
-
-      <!-- Palco da Transmissão de Tela -->
-      <div class="stream-stage hidden" id="streamStage">
-        <span class="stream-badge" id="streamerLabel">AO VIVO</span>
-        <video id="screenVideo" autoplay playsinline controls></video>
-      </div>
-
-      <!-- Mensagens do Canal Ativo -->
-      <div class="chat-messages" id="chatMessages"></div>
-
-      <!-- Input de Chat -->
-      <div class="chat-input-wrap">
-        <div class="chat-input-box">
-          <input type="text" id="chatInput" placeholder="Conversar em #geral" />
-          <button class="btn" id="sendMsgBtn" style="padding: 6px 12px;">Enviar</button>
-        </div>
-      </div>
-    </div>
-
-    <!-- Lista de Membros Online -->
-    <div class="members-sidebar">
-      <div class="cat-title" id="membersCountTitle">ONLINE — 1</div>
-      <div id="membersList"></div>
-    </div>
-  </div>
-
-  <!-- Container oculto para áudios remotos -->
-  <div id="remoteAudios" class="hidden"></div>
-
-<script>
-  // ==================== CONFIGURAÇÃO WEBRTC ====================
-  const PEER_CONFIG = {
-    config: {
-      iceServers: [
-        { urls: "stun:stun.l.google.com:19302" },
-        { urls: "stun:stun1.l.google.com:19302" },
-        { urls: "stun:stun2.l.google.com:19302" }
-      ]
-    }
-  };
-
-  // ==================== ESTADO GLOBAL ====================
-  let currentUser = { name: "", pfp: "" };
-  let peer = null;
-  let myPeerId = "";
-  let isHost = false;
-  let roomCode = "";
-
-  // Conexões de Dados
-  let hostConn = null; // Convidado -> Host
-  let guestConns = {}; // Host -> { peerId: DataConnection }
-
-  // Estado dos Membros na Sala: { peerId: { name, pfp, isHost, inVoice, speaking } }
-  let roomMembers = {};
-
-  // Canais de Texto
-  let activeChannel = "geral";
-  const channelHistory = {
-    "geral": [],
-    "clips-links": [],
-    "off-topic": []
-  };
-
-  // Transmissão de Tela
-  let localScreenStream = null;
-  let activeScreenCalls = [];
-
-  // Voz / Ligação
-  let inVoiceCall = false;
-  let isMicMuted = false;
-  let localMicStream = null;
-  let voiceCalls = {}; // peerId -> MediaConnection
-  let audioContext = null;
-  let speakingIntervals = {};
-
-  // ==================== 1. SISTEMA DE LOGIN E PFP PERMANENTE ====================
-  const loginScreen = document.getElementById("loginScreen");
-  const lobbyScreen = document.getElementById("lobbyScreen");
-  const appScreen = document.getElementById("appScreen");
-  const loginPfpPreview = document.getElementById("loginPfpPreview");
-  const loginNameInput = document.getElementById("loginNameInput");
-  const pfpUrlInput = document.getElementById("pfpUrlInput");
-
-  function renderAvatarHTML(user, extraClass = "") {
-    if (user && user.pfp) {
-      return `<img src="${user.pfp}" alt="pfp" class="${extraClass}" onerror="this.style.display='none'">`;
-    }
-    const letter = (user && user.name ? user.name.charAt(0) : "?").toUpperCase();
-    return letter;
-  }
-
-  function updateLoginPreview(pfpData, nameText) {
-    if (pfpData) {
-      loginPfpPreview.innerHTML = `<img src="${pfpData}" alt="Preview">`;
-    } else {
-      loginPfpPreview.textContent = (nameText || "?").charAt(0).toUpperCase();
-    }
-  }
-
-  // Redimensiona imagem colada/enviada para caber leve no localStorage e rede P2P
-  function processImageFile(file) {
-    const reader = new FileReader();
-    reader.onload = (e) => {
-      const img = new Image();
-      img.onload = () => {
-        const canvas = document.createElement("canvas");
-        const MAX = 160;
-        let w = img.width, h = img.height;
-        if (w > h) { if (w > MAX) { h *= MAX / w; w = MAX; } }
-        else { if (h > MAX) { w *= MAX / h; h = MAX; } }
-        canvas.width = w;
-        canvas.height = h;
-        canvas.getContext("2d").drawImage(img, 0, 0, w, h);
-        const compressedDataUrl = canvas.toDataURL("image/webp", 0.8);
-        currentUser.pfp = compressedDataUrl;
-        pfpUrlInput.value = "";
-        updateLoginPreview(compressedDataUrl, loginNameInput.value);
-      };
-      img.src = e.target.result;
-    };
-    reader.readAsDataURL(file);
-  }
-
-  // Colar imagem com Ctrl+V em qualquer lugar da tela de login
-  window.addEventListener("paste", (e) => {
-    if (loginScreen.classList.contains("hidden")) return;
-    const items = (e.clipboardData || e.originalEvent.clipboardData).items;
-    for (const item of items) {
-      if (item.type.indexOf("image") !== -1) {
-        const blob = item.getAsFile();
-        processImageFile(blob);
-      }
-    }
-  });
-
-  document.getElementById("pfpFileInput").addEventListener("change", (e) => {
-    if (e.target.files[0]) processImageFile(e.target.files[0]);
-  });
-
-  pfpUrlInput.addEventListener("input", () => {
-    const url = pfpUrlInput.value.trim();
-    currentUser.pfp = url;
-    updateLoginPreview(url, loginNameInput.value);
-  });
-
-  loginNameInput.addEventListener("input", () => {
-    if (!currentUser.pfp) updateLoginPreview("", loginNameInput.value);
-  });
-
-  // Carrega perfil salvo no localStorage
-  function loadSavedProfile() {
-    const saved = localStorage.getItem("cordstream_profile");
-    if (saved) {
-      try {
-        const parsed = JSON.parse(saved);
-        if (parsed.name) {
-          currentUser = parsed;
-          loginNameInput.value = parsed.name;
-          if (parsed.pfp && parsed.pfp.startsWith("http")) pfpUrlInput.value = parsed.pfp;
-          updateLoginPreview(parsed.pfp, parsed.name);
-          enterLobby();
-        }
-      } catch (e) {}
-    }
-  }
-
-  document.getElementById("saveProfileBtn").addEventListener("click", () => {
-    const name = loginNameInput.value.trim();
-    if (!name) return alert("Digite um nome de usuário!");
-    currentUser.name = name;
-    if (pfpUrlInput.value.trim()) currentUser.pfp = pfpUrlInput.value.trim();
-    localStorage.setItem("cordstream_profile", JSON.stringify(currentUser));
-    enterLobby();
-  });
-
-  document.getElementById("editProfileBtn").addEventListener("click", () => {
-    lobbyScreen.classList.add("hidden");
-    loginScreen.classList.remove("hidden");
-  });
-
-  function enterLobby() {
-    loginScreen.classList.add("hidden");
-    appScreen.classList.add("hidden");
-    lobbyScreen.classList.remove("hidden");
-    document.getElementById("lobbyUsername").textContent = currentUser.name;
-    document.getElementById("lobbyAvatar").innerHTML = renderAvatarHTML(currentUser);
-  }
-
-  // ==================== 2. LOBBY: CRIAR OU ENTRAR NA SALA ====================
-  function generateRoomCode() {
-    const chars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
-    let code = "SALA-";
-    for (let i = 0; i < 5; i++) code += chars.charAt(Math.floor(Math.random() * chars.length));
-    return code;
-  }
-
-  function resetRoomState() {
-    stopScreenShare(false);
-    leaveVoiceCall(false);
-    if (peer) { peer.destroy(); peer = null; }
-    hostConn = null;
-    guestConns = {};
-    roomMembers = {};
-    channelHistory["geral"] = [];
-    channelHistory["clips-links"] = [];
-    channelHistory["off-topic"] = [];
-    document.getElementById("chatMessages").innerHTML = "";
-    document.getElementById("createRoomBtn").disabled = false;
-    document.getElementById("joinRoomBtn").disabled = false;
-  }
-
-  // BOTÃO DE SAIR DA SALA
-  function leaveRoom() {
-    resetRoomState();
-    enterLobby();
-  }
-  document.getElementById("leaveRoomBtn").addEventListener("click", leaveRoom);
-  document.getElementById("topLeaveBtn").addEventListener("click", leaveRoom);
-  document.getElementById("railLeaveBtn").addEventListener("click", leaveRoom);
-
-  function enterAppUI(code) {
-    roomCode = code;
-    lobbyScreen.classList.add("hidden");
-    appScreen.classList.remove("hidden");
-    document.getElementById("copyCodeBtn").textContent = code;
-    document.getElementById("bottomUserName").textContent = currentUser.name;
-    document.getElementById("bottomUserRole").textContent = isHost ? "Host da Sala" : "Membro";
-    document.getElementById("bottomUserAvatar").innerHTML = renderAvatarHTML(currentUser);
-    switchChannel("geral");
-    renderMembersAndVoiceUI();
-  }
-
-  // CRIAR SALA (HOST)
-  document.getElementById("createRoomBtn").addEventListener("click", () => {
-    const status = document.getElementById("lobbyStatus");
-    status.style.color = "#949ba4";
-    status.textContent = "Iniciando servidor da sala...";
-    document.getElementById("createRoomBtn").disabled = true;
-
-    isHost = true;
-    const code = generateRoomCode();
-    peer = new Peer(code, PEER_CONFIG);
-
-    peer.on("open", (id) => {
-      myPeerId = id;
-      roomMembers[id] = {
-        name: currentUser.name,
-        pfp: currentUser.pfp,
-        isHost: true,
-        inVoice: false,
-        speaking: false
-      };
-      status.textContent = "";
-      enterAppUI(id);
-      pushSystemMessage("geral", `Sala ${id} criada! Compartilhe o código no topo para seus amigos entrarem.`);
-    });
-
-    peer.on("connection", (conn) => {
-      guestConns[conn.peer] = conn;
-
-      conn.on("data", (data) => handleHostIncomingData(conn, data));
-
-      conn.on("close", () => {
-        const leftUser = roomMembers[conn.peer];
-        delete guestConns[conn.peer];
-        delete roomMembers[conn.peer];
-        if (leftUser) {
-          broadcastToGuests({ type: "sys", channel: "geral", text: `${leftUser.name} saiu da sala.` });
-          pushSystemMessage("geral", `${leftUser.name} saiu da sala.`);
-        }
-        syncRoomStateToAll();
-      });
-    });
-
-    setupIncomingMediaCalls();
-
-    peer.on("error", (err) => {
-      document.getElementById("createRoomBtn").disabled = false;
-      status.style.color = "#ff6b6b";
-      status.textContent = "Erro ao criar sala (" + err.type + "). Tente novamente.";
-    });
-  });
-
-  // ENTRAR NA SALA (CONVIDADO)
-  document.getElementById("joinRoomBtn").addEventListener("click", () => {
-    const targetCode = document.getElementById("joinCodeInput").value.trim().toUpperCase();
-    const status = document.getElementById("lobbyStatus");
-    if (!targetCode) { status.textContent = "Digite o código da sala!"; return; }
-
-    status.style.color = "#949ba4";
-    status.textContent = "Conectando à sala " + targetCode + "...";
-    document.getElementById("joinRoomBtn").disabled = true;
-    isHost = false;
-
-    peer = new Peer(PEER_CONFIG);
-
-    peer.on("open", (id) => {
-      myPeerId = id;
-      hostConn = peer.connect(targetCode, { reliable: true });
-
-      const timeout = setTimeout(() => {
-        if (!hostConn || !hostConn.open) {
-          document.getElementById("joinRoomBtn").disabled = false;
-          status.style.color = "#ff6b6b";
-          status.textContent = "Sala não encontrada ou Host offline.";
-        }
-      }, 8000);
-
-      hostConn.on("open", () => {
-        clearTimeout(timeout);
-        status.textContent = "";
-        enterAppUI(targetCode);
-        hostConn.send({
-          type: "hello",
-          user: { name: currentUser.name, pfp: currentUser.pfp }
-        });
-      });
-
-      hostConn.on("data", (data) => handleGuestIncomingData(data));
-
-      hostConn.on("close", () => {
-        alert("O Host encerrou a sala.");
-        leaveRoom();
-      });
-    });
-
-    setupIncomingMediaCalls();
-
-    peer.on("error", (err) => {
-      document.getElementById("joinRoomBtn").disabled = false;
-      status.style.color = "#ff6b6b";
-      status.textContent = "Erro ao entrar (" + err.type + "). Verifique o código.";
-    });
-  });
-
-  // ==================== 3. SINCRONIZAÇÃO DE DADOS P2P ====================
-  function broadcastToGuests(payload, excludeId = null) {
-    Object.values(guestConns).forEach(conn => {
-      if (conn.open && conn.peer !== excludeId) conn.send(payload);
-    });
-  }
-
-  function syncRoomStateToAll() {
-    renderMembersAndVoiceUI();
-    if (isHost) {
-      broadcastToGuests({ type: "members-sync", members: roomMembers });
-    }
-  }
-
-  function handleHostIncomingData(conn, data) {
-    if (data.type === "hello") {
-      roomMembers[conn.peer] = {
-        name: data.user.name,
-        pfp: data.user.pfp,
-        isHost: false,
-        inVoice: false,
-        speaking: false
-      };
-      syncRoomStateToAll();
-      const joinMsg = `${data.user.name} entrou na sala.`;
-      pushSystemMessage("geral", joinMsg);
-      broadcastToGuests({ type: "sys", channel: "geral", text: joinMsg });
-
-      // Se o Host já estiver transmitindo tela, envia para o novo membro
-      if (localScreenStream) {
-        const call = peer.call(conn.peer, localScreenStream, { metadata: { kind: "screen", streamer: currentUser.name } });
-        activeScreenCalls.push(call);
-      }
-    } else if (data.type === "chat") {
-      pushChatMessage(data.channel, data.msg);
-      broadcastToGuests(data, conn.peer);
-    } else if (data.type === "voice-state") {
-      if (roomMembers[conn.peer]) {
-        roomMembers[conn.peer].inVoice = data.inVoice;
-        roomMembers[conn.peer].speaking = false;
-        syncRoomStateToAll();
-      }
-    } else if (data.type === "speaking") {
-      if (roomMembers[conn.peer]) {
-        roomMembers[conn.peer].speaking = data.speaking;
-        updateSpeakingVisuals(conn.peer, data.speaking);
-        broadcastToGuests({ type: "speaking", peerId: conn.peer, speaking: data.speaking }, conn.peer);
-      }
-    } else if (data.type === "stream-stopped") {
-      hideScreenStage();
-      broadcastToGuests(data, conn.peer);
-    }
-  }
-
-  function handleGuestIncomingData(data) {
-    if (data.type === "members-sync") {
-      roomMembers = data.members;
-      renderMembersAndVoiceUI();
-      // Se estou na call, liga via áudio para qualquer outro participante que também esteja na call
-      if (inVoiceCall && localMicStream) {
-        Object.keys(roomMembers).forEach(pid => {
-          if (pid !== myPeerId && roomMembers[pid].inVoice && !voiceCalls[pid]) {
-            callPeerVoice(pid);
-          }
-        });
-      }
-    } else if (data.type === "chat") {
-      pushChatMessage(data.channel, data.msg);
-    } else if (data.type === "sys") {
-      pushSystemMessage(data.channel, data.text);
-    } else if (data.type === "speaking") {
-      if (roomMembers[data.peerId]) {
-        roomMembers[data.peerId].speaking = data.speaking;
-        updateSpeakingVisuals(data.peerId, data.speaking);
-      }
-    } else if (data.type === "stream-stopped") {
-      hideScreenStage();
-    }
-  }
-
-  // ==================== 4. ABAS DE CHAT ESTILO DISCORD ====================
-  document.querySelectorAll(".channel-item[data-channel]").forEach(el => {
-    el.addEventListener("click", () => switchChannel(el.dataset.channel));
-  });
-
-  function switchChannel(channelName) {
-    activeChannel = channelName;
-    document.querySelectorAll(".channel-item[data-channel]").forEach(el => {
-      el.classList.toggle("active", el.dataset.channel === channelName);
-    });
-    const dot = document.getElementById("unread-" + channelName);
-    if (dot) dot.classList.add("hidden");
-
-    document.getElementById("activeChannelTitle").textContent = channelName;
-    document.getElementById("chatInput").placeholder = `Conversar em #${channelName}`;
-    renderActiveChannelMessages();
-  }
-
-  function pushSystemMessage(channel, text) {
-    channelHistory[channel].push({ sys: true, text });
-    if (activeChannel === channel) renderActiveChannelMessages();
-  }
-
-  function pushChatMessage(channel, msg) {
-    channelHistory[channel].push(msg);
-    if (activeChannel === channel) {
-      renderActiveChannelMessages();
-    } else {
-      const dot = document.getElementById("unread-" + channel);
-      if (dot) dot.classList.remove("hidden");
-    }
-  }
-
-  function renderActiveChannelMessages() {
-    const container = document.getElementById("chatMessages");
-    container.innerHTML = "";
-    channelHistory[activeChannel].forEach(item => {
-      if (item.sys) {
-        const div = document.createElement("div");
-        div.className = "sys-msg";
-        div.textContent = `➔ ${item.text}`;
-        container.appendChild(div);
-      } else {
-        const row = document.createElement("div");
-        row.className = "chat-row";
-        row.innerHTML = `
-          <div class="chat-row-avatar">${renderAvatarHTML(item)}</div>
-          <div class="chat-row-body">
-            <div class="chat-row-header">
-              <span class="chat-author">${escapeHTML(item.name)}</span>
-              ${item.isHost ? '<span class="host-tag">HOST</span>' : ''}
-              <span class="chat-time">${item.time}</span>
+<body class="antialiased">
+
+    <!-- Canvas 3D Interativo (Three.js) -->
+    <canvas id="bg-canvas"></canvas>
+
+    <!-- Notificações Toast Customizadas (Substitui alert()) -->
+    <div id="toast-container" class="fixed top-4 right-4 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+    <!-- ========================================== -->
+    <!-- 1. TELA DE LOGIN E CADASTRO (PERSISTENTE)  -->
+    <!-- ========================================== -->
+    <div id="auth-screen" class="relative z-20 w-full h-full flex items-center justify-center p-4 overflow-y-auto">
+        <div class="w-full max-w-md bg-[#313338]/95 backdrop-blur-xl rounded-xl shadow-2xl border border-white/10 p-6 sm:p-8 transform transition-all">
+            <!-- Cabeçalho -->
+            <div class="text-center mb-6">
+                <div class="inline-flex items-center justify-center w-14 h-14 rounded-2xl bg-discord-blurple text-white text-2xl shadow-lg shadow-discord-blurple/40 mb-3">
+                    <i class="fa-brands fa-discord"></i>
+                </div>
+                <h1 id="auth-title" class="text-2xl font-bold text-white tracking-tight">Boas-vindas de volta!</h1>
+                <p id="auth-subtitle" class="text-discord-muted text-sm mt-1">Estamos muito animados em te ver novamente no NexusCord 3D!</p>
             </div>
-            <div class="chat-text">${escapeHTML(item.text)}</div>
-          </div>
-        `;
-        container.appendChild(row);
-      }
-    });
-    container.scrollTop = container.scrollHeight;
-  }
 
-  function sendChatMessage() {
-    const input = document.getElementById("chatInput");
-    const text = input.value.trim();
-    if (!text) return;
+            <!-- Formulário de Login / Cadastro -->
+            <form id="auth-form" class="space-y-4">
+                <!-- Seleção / Preview de Avatar -->
+                <div class="flex flex-col items-center justify-center mb-2">
+                    <div class="relative group cursor-pointer" onclick="document.getElementById('avatar-upload').click()" title="Clique para enviar sua foto">
+                        <img id="auth-avatar-preview" src="https://api.dicebear.com/7.x/avataaars/svg?seed=NexusPlayer&backgroundColor=5865f2" alt="Avatar" class="w-20 h-20 rounded-full object-cover border-4 border-discord-blurple shadow-md bg-discord-servers transition-transform group-hover:scale-105">
+                        <div class="absolute inset-0 rounded-full bg-black/50 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity">
+                            <i class="fa-solid fa-camera text-white text-lg"></i>
+                        </div>
+                    </div>
+                    <input type="file" id="avatar-upload" accept="image/*" class="hidden">
+                    
+                    <!-- Avatares Rápidos 3D/Estilizados -->
+                    <div class="flex items-center gap-2 mt-3">
+                        <span class="text-xs text-discord-muted">Ou escolha:</span>
+                        <button type="button" onclick="selectPresetAvatar('CyberFox')" class="w-7 h-7 rounded-full overflow-hidden border border-white/20 hover:border-discord-blurple transition">
+                            <img src="https://api.dicebear.com/7.x/bottts/svg?seed=CyberFox&backgroundColor=5865f2" class="w-full h-full">
+                        </button>
+                        <button type="button" onclick="selectPresetAvatar('LunaStar')" class="w-7 h-7 rounded-full overflow-hidden border border-white/20 hover:border-discord-blurple transition">
+                            <img src="https://api.dicebear.com/7.x/avataaars/svg?seed=LunaStar&backgroundColor=eb459e" class="w-full h-full">
+                        </button>
+                        <button type="button" onclick="selectPresetAvatar('NeonKnight')" class="w-7 h-7 rounded-full overflow-hidden border border-white/20 hover:border-discord-blurple transition">
+                            <img src="https://api.dicebear.com/7.x/bottts/svg?seed=NeonKnight&backgroundColor=23a559" class="w-full h-full">
+                        </button>
+                        <button type="button" onclick="selectPresetAvatar('PixelCat')" class="w-7 h-7 rounded-full overflow-hidden border border-white/20 hover:border-discord-blurple transition">
+                            <img src="https://api.dicebear.com/7.x/fun-emoji/svg?seed=PixelCat&backgroundColor=f0b232" class="w-full h-full">
+                        </button>
+                    </div>
+                </div>
 
-    const now = new Date();
-    const time = now.getHours().toString().padStart(2, "0") + ":" + now.getMinutes().toString().padStart(2, "0");
-    const msg = {
-      peerId: myPeerId,
-      name: currentUser.name,
-      pfp: currentUser.pfp,
-      isHost,
-      time,
-      text
-    };
+                <!-- Username -->
+                <div>
+                    <label class="block text-xs font-bold uppercase tracking-wider text-discord-muted mb-1.5">
+                        Nome de Usuário <span class="text-discord-red">*</span>
+                    </label>
+                    <input type="text" id="auth-username" required placeholder="Ex: PlayerOne" class="w-full bg-[#1e1f22] text-white rounded-md px-3.5 py-2.5 text-sm border border-transparent focus:border-discord-blurple focus:outline-none transition">
+                </div>
 
-    pushChatMessage(activeChannel, msg);
+                <!-- Senha -->
+                <div>
+                    <label class="block text-xs font-bold uppercase tracking-wider text-discord-muted mb-1.5">
+                        Senha <span class="text-discord-red">*</span>
+                    </label>
+                    <input type="password" id="auth-password" required placeholder="••••••••" class="w-full bg-[#1e1f22] text-white rounded-md px-3.5 py-2.5 text-sm border border-transparent focus:border-discord-blurple focus:outline-none transition">
+                </div>
 
-    if (isHost) {
-      broadcastToGuests({ type: "chat", channel: activeChannel, msg });
-    } else if (hostConn && hostConn.open) {
-      hostConn.send({ type: "chat", channel: activeChannel, msg });
-    }
+                <!-- Botão Principal -->
+                <button type="submit" id="auth-submit-btn" class="w-full bg-discord-blurple hover:bg-discord-blurpleHover text-white font-semibold py-2.5 rounded-md transition shadow-lg shadow-discord-blurple/30 cursor-pointer">
+                    Entrar
+                </button>
+            </form>
 
-    input.value = "";
-  }
+            <!-- Divisor -->
+            <div class="relative my-5">
+                <div class="absolute inset-0 flex items-center">
+                    <div class="w-full border-t border-white/10"></div>
+                </div>
+                <div class="relative flex justify-center text-xs uppercase">
+                    <span class="bg-[#313338] px-2 text-discord-muted">Ou continue com</span>
+                </div>
+            </div>
 
-  document.getElementById("sendMsgBtn").addEventListener("click", sendChatMessage);
-  document.getElementById("chatInput").addEventListener("keypress", (e) => {
-    if (e.key === "Enter") sendChatMessage();
-  });
+            <!-- Botão Google -->
+            <button type="button" onclick="loginWithGoogle()" class="w-full bg-white hover:bg-gray-100 text-gray-900 font-semibold py-2.5 px-4 rounded-md flex items-center justify-center gap-3 transition shadow cursor-pointer">
+                <svg class="w-5 h-5" viewBox="0 0 24 24">
+                    <path fill="#4285F4" d="M23.745 12.27c0-.7-.06-1.4-.19-2.07H12v4.51h6.6c-.29 1.52-1.14 2.82-2.4 3.68v3.05h3.88c2.27-2.09 3.665-5.17 3.665-9.17Z"/>
+                    <path fill="#34A853" d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.88-3.05c-1.08.72-2.45 1.16-4.05 1.16-3.12 0-5.77-2.11-6.72-4.96H1.29v3.14C3.26 21.3 7.31 24 12 24Z"/>
+                    <path fill="#FBBC05" d="M5.28 14.24c-.24-.72-.38-1.49-.38-2.24s.14-1.52.38-2.24V6.62H1.29C.47 8.24 0 10.06 0 12s.47 3.76 1.29 5.38l3.99-3.14Z"/>
+                    <path fill="#EA4335" d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.31 0 3.26 2.7 1.29 6.62l3.99 3.14c.95-2.85 3.6-4.96 6.72-4.96Z"/>
+                </svg>
+                <span>Entrar com Google</span>
+            </button>
 
-  // ==================== 5. TRANSMISSÃO DE TELA OTIMIZADA ====================
-  const shareScreenBtn = document.getElementById("shareScreenBtn");
-  const stopScreenBtn = document.getElementById("stopScreenBtn");
-  const streamStage = document.getElementById("streamStage");
-  const screenVideo = document.getElementById("screenVideo");
-
-  function getStreamConstraints() {
-    const q = document.getElementById("qualitySelect").value;
-    if (q === "720p30") return { width: { ideal: 1280 }, height: { ideal: 720 }, frameRate: { ideal: 30, max: 30 } };
-    if (q === "1080p60") return { width: { ideal: 1920 }, height: { ideal: 1080 }, frameRate: { ideal: 60, max: 60 } };
-    return { width: { ideal: 1920 }, height: { ideal: 1080 }, frameRate: { ideal: 30, max: 30 } };
-  }
-
-  // Otimiza bitrate e prioriza fluidez de vídeo no WebRTC
-  function optimizeVideoSender(call) {
-    if (!call || !call.peerConnection) return;
-    const senders = call.peerConnection.getSenders();
-    senders.forEach(sender => {
-      if (sender.track && sender.track.kind === "video") {
-        // Hint de movimento para jogos/vídeos
-        if ("contentHint" in sender.track) sender.track.contentHint = "motion";
-        const params = sender.getParameters();
-        if (!params.encodings) params.encodings = [{}];
-        params.encodings[0].maxBitrate = 2500000; // 2.5 Mbps estável sem engasgar P2P
-        params.degradationPreference = "maintain-framerate";
-        sender.setParameters(params).catch(() => {});
-      }
-    });
-  }
-
-  shareScreenBtn.addEventListener("click", async () => {
-    try {
-      const videoConstraints = getStreamConstraints();
-      localScreenStream = await navigator.mediaDevices.getDisplayMedia({
-        video: videoConstraints,
-        audio: {
-          echoCancellation: false,
-          noiseSuppression: false,
-          autoGainControl: false
-        }
-      });
-
-      streamStage.classList.remove("hidden");
-      document.getElementById("streamerLabel").textContent = `AO VIVO — ${currentUser.name}`;
-      screenVideo.srcObject = localScreenStream;
-      screenVideo.muted = true;
-
-      shareScreenBtn.classList.add("hidden");
-      stopScreenBtn.classList.remove("hidden");
-
-      // Envia a tela para todos os membros conectados
-      const targets = isHost ? Object.keys(guestConns) : Object.keys(roomMembers).filter(id => id !== myPeerId);
-      targets.forEach(targetId => {
-        const call = peer.call(targetId, localScreenStream, {
-          metadata: { kind: "screen", streamer: currentUser.name }
-        });
-        optimizeVideoSender(call);
-        activeScreenCalls.push(call);
-      });
-
-      localScreenStream.getVideoTracks()[0].addEventListener("ended", () => stopScreenShare(true));
-    } catch (err) {
-      console.error("Captura cancelada:", err);
-    }
-  });
-
-  function hideScreenStage() {
-    screenVideo.srcObject = null;
-    screenVideo.muted = false;
-    streamStage.classList.add("hidden");
-  }
-
-  function stopScreenShare(notifyPeers = true) {
-    if (localScreenStream) {
-      localScreenStream.getTracks().forEach(t => t.stop());
-      localScreenStream = null;
-    }
-    activeScreenCalls.forEach(c => c.close());
-    activeScreenCalls = [];
-    hideScreenStage();
-    shareScreenBtn.classList.remove("hidden");
-    stopScreenBtn.classList.add("hidden");
-
-    if (notifyPeers) {
-      if (isHost) broadcastToGuests({ type: "stream-stopped" });
-      else if (hostConn && hostConn.open) hostConn.send({ type: "stream-stopped" });
-    }
-  }
-
-  stopScreenBtn.addEventListener("click", () => stopScreenShare(true));
-
-  // ==================== 6. LIGAÇÃO DE VOZ + DETECÇÃO DE FALA (BORDA VERDE) ====================
-  async function joinVoiceCall() {
-    if (inVoiceCall) return;
-    try {
-      localMicStream = await navigator.mediaDevices.getUserMedia({
-        audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true },
-        video: false
-      });
-
-      inVoiceCall = true;
-      isMicMuted = false;
-      document.getElementById("voiceStatusBar").classList.remove("hidden");
-      document.getElementById("toggleMicBtn").textContent = "🎙️ Mutar";
-      document.getElementById("quickCallBtn").style.color = "var(--green)";
-
-      if (roomMembers[myPeerId]) roomMembers[myPeerId].inVoice = true;
-      notifyVoiceState(true);
-      renderMembersAndVoiceUI();
-
-      // Inicia detector de volume do microfone local para acender a borda verde
-      startVoiceActivityDetector(myPeerId, localMicStream, true);
-
-      // Conecta áudio com quem já está na call
-      Object.keys(roomMembers).forEach(pid => {
-        if (pid !== myPeerId && roomMembers[pid].inVoice) {
-          callPeerVoice(pid);
-        }
-      });
-    } catch (err) {
-      alert("Não foi possível acessar o microfone. Verifique as permissões do navegador.");
-    }
-  }
-
-  function leaveVoiceCall(notify = true) {
-    if (!inVoiceCall && !localMicStream) return;
-    inVoiceCall = false;
-    if (localMicStream) {
-      localMicStream.getTracks().forEach(t => t.stop());
-      localMicStream = null;
-    }
-    Object.values(voiceCalls).forEach(c => c.close());
-    voiceCalls = {};
-    document.getElementById("remoteAudios").innerHTML = "";
-    document.getElementById("voiceStatusBar").classList.add("hidden");
-    document.getElementById("quickCallBtn").style.color = "";
-
-    stopVoiceActivityDetector(myPeerId);
-    updateSpeakingVisuals(myPeerId, false);
-
-    if (roomMembers[myPeerId]) {
-      roomMembers[myPeerId].inVoice = false;
-      roomMembers[myPeerId].speaking = false;
-    }
-    if (notify) notifyVoiceState(false);
-    renderMembersAndVoiceUI();
-  }
-
-  function notifyVoiceState(active) {
-    if (isHost) {
-      syncRoomStateToAll();
-    } else if (hostConn && hostConn.open) {
-      hostConn.send({ type: "voice-state", inVoice: active });
-    }
-  }
-
-  function callPeerVoice(targetPeerId) {
-    if (voiceCalls[targetPeerId] || !localMicStream) return;
-    const call = peer.call(targetPeerId, localMicStream, { metadata: { kind: "voice" } });
-    voiceCalls[targetPeerId] = call;
-
-    call.on("stream", (remoteStream) => {
-      attachRemoteAudio(targetPeerId, remoteStream);
-    });
-    call.on("close", () => {
-      delete voiceCalls[targetPeerId];
-      stopVoiceActivityDetector(targetPeerId);
-    });
-  }
-
-  function attachRemoteAudio(peerId, stream) {
-    let audioEl = document.getElementById("audio-" + peerId);
-    if (!audioEl) {
-      audioEl = document.createElement("audio");
-      audioEl.id = "audio-" + peerId;
-      audioEl.autoplay = true;
-      document.getElementById("remoteAudios").appendChild(audioEl);
-    }
-    audioEl.srcObject = stream;
-    startVoiceActivityDetector(peerId, stream, false);
-  }
-
-  // Recebe chamadas de Tela ou Voz
-  function setupIncomingMediaCalls() {
-    peer.on("call", (call) => {
-      const kind = call.metadata && call.metadata.kind;
-
-      if (kind === "voice") {
-        // Responde com microfone se estiver na call, ou só escuta
-        if (inVoiceCall && localMicStream) call.answer(localMicStream);
-        else call.answer();
-
-        voiceCalls[call.peer] = call;
-        call.on("stream", (remoteStream) => attachRemoteAudio(call.peer, remoteStream));
-        call.on("close", () => {
-          delete voiceCalls[call.peer];
-          stopVoiceActivityDetector(call.peer);
-        });
-      } else {
-        // Chamada de Vídeo (Transmissão de Tela)
-        call.answer();
-        call.on("stream", (stream) => {
-          streamStage.classList.remove("hidden");
-          const streamerName = (call.metadata && call.metadata.streamer) || "Host";
-          document.getElementById("streamerLabel").textContent = `AO VIVO — ${streamerName}`;
-          screenVideo.srcObject = stream;
-        });
-      }
-    });
-  }
-
-  // Mutar / Desmutar Microfone
-  document.getElementById("toggleMicBtn").addEventListener("click", () => {
-    if (!localMicStream) return;
-    isMicMuted = !isMicMuted;
-    localMicStream.getAudioTracks().forEach(t => t.enabled = !isMicMuted);
-    const btn = document.getElementById("toggleMicBtn");
-    btn.textContent = isMicMuted ? "🔇 Desmutar" : "🎙️ Mutar";
-    btn.classList.toggle("btn-red", isMicMuted);
-    btn.classList.toggle("btn-secondary", !isMicMuted);
-    if (isMicMuted) {
-      updateSpeakingVisuals(myPeerId, false);
-      broadcastSpeakingState(false);
-    }
-  });
-
-  document.getElementById("joinVoiceChannelBtn").addEventListener("click", joinVoiceCall);
-  document.getElementById("quickCallBtn").addEventListener("click", () => {
-    if (inVoiceCall) leaveVoiceCall(true);
-    else joinVoiceCall();
-  });
-  document.getElementById("leaveVoiceBtn").addEventListener("click", () => leaveVoiceCall(true));
-
-  // Detector de Volume (Web Audio API) -> Acende borda verde quando fala
-  function startVoiceActivityDetector(peerId, stream, isLocal) {
-    stopVoiceActivityDetector(peerId);
-    try {
-      if (!audioContext) audioContext = new (window.AudioContext || window.webkitAudioContext)();
-      if (audioContext.state === "suspended") audioContext.resume();
-
-      const source = audioContext.createMediaStreamSource(stream);
-      const analyser = audioContext.createAnalyser();
-      analyser.fftSize = 256;
-      source.connect(analyser);
-
-      const dataArray = new Uint8Array(analyser.frequencyBinCount);
-      let lastState = false;
-
-      speakingIntervals[peerId] = setInterval(() => {
-        if (isLocal && isMicMuted) {
-          if (lastState) {
-            lastState = false;
-            updateSpeakingVisuals(peerId, false);
-            broadcastSpeakingState(false);
-          }
-          return;
-        }
-
-        analyser.getByteFrequencyData(dataArray);
-        let sum = 0;
-        for (let i = 0; i < dataArray.length; i++) sum += dataArray[i];
-        const avg = sum / dataArray.length;
-        const isSpeaking = avg > 14; // Sensibilidade de voz
-
-        if (isSpeaking !== lastState) {
-          lastState = isSpeaking;
-          updateSpeakingVisuals(peerId, isSpeaking);
-          if (isLocal) broadcastSpeakingState(isSpeaking);
-        }
-      }, 90);
-    } catch (e) {}
-  }
-
-  function stopVoiceActivityDetector(peerId) {
-    if (speakingIntervals[peerId]) {
-      clearInterval(speakingIntervals[peerId]);
-      delete speakingIntervals[peerId];
-    }
-  }
-
-  function broadcastSpeakingState(speaking) {
-    if (roomMembers[myPeerId]) roomMembers[myPeerId].speaking = speaking;
-    if (isHost) {
-      broadcastToGuests({ type: "speaking", peerId: myPeerId, speaking });
-    } else if (hostConn && hostConn.open) {
-      hostConn.send({ type: "speaking", speaking });
-    }
-  }
-
-  function updateSpeakingVisuals(peerId, speaking) {
-    // Atualiza avatar na call, na lista de membros e no painel inferior
-    document.querySelectorAll(`[data-avatar-peer="${peerId}"]`).forEach(el => {
-      el.classList.toggle("speaking-ring", speaking);
-    });
-    if (peerId === myPeerId) {
-      document.getElementById("bottomUserAvatar").classList.toggle("speaking-ring", speaking);
-    }
-  }
-
-  // ==================== 7. RENDERIZAÇÃO DE MEMBROS & CALL ====================
-  function renderMembersAndVoiceUI() {
-    const membersList = document.getElementById("membersList");
-    const voiceUsersList = document.getElementById("voiceUsersList");
-    membersList.innerHTML = "";
-    voiceUsersList.innerHTML = "";
-
-    const entries = Object.entries(roomMembers);
-    document.getElementById("membersCountTitle").textContent = `ONLINE — ${entries.length}`;
-
-    entries.forEach(([pid, m]) => {
-      // Lista lateral direita de membros
-      const item = document.createElement("div");
-      item.className = "member-item";
-      item.innerHTML = `
-        <div class="member-avatar ${m.speaking ? 'speaking-ring' : ''}" data-avatar-peer="${pid}">
-          ${renderAvatarHTML(m)}
+            <!-- Alternar Login / Registro -->
+            <p class="text-xs text-discord-muted mt-4 text-center">
+                <span id="auth-toggle-text">Precisando de uma conta?</span>
+                <button type="button" id="auth-toggle-btn" onclick="toggleAuthMode()" class="text-[#00a8fc] hover:underline font-medium ml-1">Registre-se</button>
+            </p>
         </div>
-        <div style="min-width:0; flex:1;">
-          <div style="font-size:14px; font-weight:600; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">
-            ${escapeHTML(m.name)} ${m.isHost ? '👑' : ''}
-          </div>
-          <div style="font-size:11px; color:var(--text-muted);">${m.inVoice ? '🔊 Na call' : 'Online'}</div>
+    </div>
+
+    <!-- ========================================== -->
+    <!-- 2. APLICAÇÃO PRINCIPAL ESTILO DISCORD 3D   -->
+    <!-- ========================================== -->
+    <div id="app-screen" class="hidden relative z-10 w-full h-full flex overflow-hidden">
+
+        <!-- BARRA 1: SERVIDORES (Esquerda Extrema) -->
+        <nav class="w-[72px] flex-shrink-0 glass-servers flex flex-col items-center py-3 gap-2 border-r border-black/30 z-20">
+            <!-- Botão Mensagens Diretas (Home) -->
+            <div class="relative group flex items-center justify-center w-full">
+                <div id="nav-indicator-dm" class="absolute left-0 w-1 h-10 bg-white rounded-r-full transition-all"></div>
+                <button onclick="switchView('friends')" class="w-12 h-12 rounded-[16px] bg-discord-blurple text-white flex items-center justify-center text-xl shadow-md transition-all hover:rounded-[14px]" title="Mensagens Diretas e Amigos">
+                    <i class="fa-brands fa-discord"></i>
+                </button>
+            </div>
+
+            <div class="w-8 h-[2px] bg-white/10 rounded-full my-1"></div>
+
+            <!-- Servidores / Salas 3D -->
+            <div class="relative group flex items-center justify-center w-full">
+                <div id="nav-indicator-hub" class="absolute left-0 w-1 h-0 group-hover:h-5 bg-white rounded-r-full transition-all"></div>
+                <button onclick="joinGeneralVoiceLobby()" class="w-12 h-12 rounded-[24px] hover:rounded-[16px] bg-[#313338] hover:bg-discord-green text-discord-green hover:text-white flex items-center justify-center text-lg transition-all shadow" title="Lobby de Voz 3D Público">
+                    <i class="fa-solid fa-cube"></i>
+                </button>
+            </div>
+
+            <!-- Controle de Intensidade do Fundo 3D -->
+            <div class="mt-auto flex flex-col items-center gap-3">
+                <button onclick="toggle3DTheme()" class="w-11 h-11 rounded-full bg-[#313338] hover:bg-discord-blurple text-discord-muted hover:text-white flex items-center justify-center transition" title="Alternar Tema 3D (Cyber / Matrix / Nebula)">
+                    <i class="fa-solid fa-wand-magic-sparkles"></i>
+                </button>
+                <button onclick="openProfileModal()" class="w-11 h-11 rounded-full bg-[#313338] hover:bg-discord-hover text-discord-muted hover:text-white flex items-center justify-center transition" title="Configurações do Usuário">
+                    <i class="fa-solid fa-gear"></i>
+                </button>
+            </div>
+        </nav>
+
+        <!-- BARRA 2: LISTA DE CONVERSAS DIRETAS (DMs) & PAINEL DO USUÁRIO -->
+        <aside id="dm-sidebar" class="w-60 flex-shrink-0 glass-sidebar flex flex-col border-r border-black/20 hidden md:flex">
+            <!-- Barra de Busca Rápida -->
+            <div class="h-12 px-3 flex items-center border-b border-black/20 shadow-sm">
+                <button onclick="switchFriendsTab('add')" class="w-full bg-[#1e1f22] text-discord-muted hover:text-discord-text text-xs py-1.5 px-2.5 rounded text-left flex items-center justify-between transition">
+                    <span>Encontre ou adicione amigos</span>
+                    <i class="fa-solid fa-magnifying-glass"></i>
+                </button>
+            </div>
+
+            <!-- Botão Amigos + Lista de DMs -->
+            <div class="flex-1 overflow-y-auto px-2 py-3 space-y-1">
+                <button id="btn-nav-friends" onclick="switchView('friends')" class="w-full flex items-center gap-3 px-3 py-2.5 rounded-md bg-discord-active text-white font-medium text-sm transition">
+                    <i class="fa-solid fa-user-group w-5 text-center"></i>
+                    <span>Amigos</span>
+                </button>
+
+                <div class="pt-4 pb-1 px-2 flex items-center justify-between text-xs font-bold text-discord-muted uppercase tracking-wider">
+                    <span>Mensagens Diretas</span>
+                    <button onclick="switchFriendsTab('add')" class="hover:text-white" title="Adicionar Amigo">
+                        <i class="fa-solid fa-plus"></i>
+                    </button>
+                </div>
+
+                <!-- Lista Dinâmica de Amigos para DM -->
+                <div id="dm-friends-list" class="space-y-0.5">
+                    <!-- Preenchido via JS -->
+                </div>
+            </div>
+
+            <!-- Status de Conexão de Voz (Aparece apenas durante uma chamada) -->
+            <div id="voice-status-bar" class="hidden bg-[#232428] border-t border-b border-black/30 p-2.5">
+                <div class="flex items-center justify-between">
+                    <div class="flex items-center gap-2 min-w-0">
+                        <i class="fa-solid fa-signal text-discord-green text-sm animate-pulse"></i>
+                        <div class="truncate">
+                            <div class="text-xs font-bold text-discord-green leading-tight">Voz Conectada</div>
+                            <div id="voice-channel-name" class="text-[11px] text-discord-muted truncate">Chamada Direta</div>
+                        </div>
+                    </div>
+                    <div class="flex items-center gap-1">
+                        <button onclick="toggleScreenShare()" id="sidebar-screenshare-btn" class="p-1.5 rounded hover:bg-discord-hover text-discord-text transition" title="Transmitir Tela">
+                            <i class="fa-solid fa-desktop text-xs"></i>
+                        </button>
+                        <button onclick="leaveCall()" class="p-1.5 rounded hover:bg-discord-red/20 text-discord-red transition" title="Desconectar">
+                            <i class="fa-solid fa-phone-slash text-xs"></i>
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Painel Inferior do Usuário Logado -->
+            <div class="h-[52px] bg-discord-userpanel/95 px-2 flex items-center justify-between border-t border-black/20">
+                <div onclick="openProfileModal()" class="flex items-center gap-2 p-1 rounded hover:bg-discord-hover cursor-pointer min-w-0 flex-1">
+                    <div class="relative flex-shrink-0">
+                        <img id="current-user-avatar" src="" alt="Avatar" class="w-8 h-8 rounded-full object-cover bg-discord-servers">
+                        <span id="current-user-status-dot" class="absolute bottom-0 right-0 w-2.5 h-2.5 rounded-full bg-discord-green border-2 border-discord-userpanel"></span>
+                    </div>
+                    <div class="min-w-0 flex-1">
+                        <div id="current-user-name" class="text-xs font-bold text-white truncate">Usuário</div>
+                        <div id="current-user-tag" class="text-[11px] text-discord-muted truncate">Online</div>
+                    </div>
+                </div>
+
+                <!-- Controles Rápidos de Áudio -->
+                <div class="flex items-center gap-0.5">
+                    <button id="btn-mic" onclick="toggleMute()" class="w-8 h-8 rounded hover:bg-discord-hover flex items-center justify-center text-discord-text transition" title="Silenciar / Ativar Microfone">
+                        <i class="fa-solid fa-microphone text-sm"></i>
+                    </button>
+                    <button id="btn-deafen" onclick="toggleDeafen()" class="w-8 h-8 rounded hover:bg-discord-hover flex items-center justify-center text-discord-text transition" title="Ensurdecer">
+                        <i class="fa-solid fa-headphones text-sm"></i>
+                    </button>
+                    <button onclick="logoutUser()" class="w-8 h-8 rounded hover:bg-discord-red/20 flex items-center justify-center text-discord-muted hover:text-discord-red transition" title="Sair da Conta">
+                        <i class="fa-solid fa-right-from-bracket text-sm"></i>
+                    </button>
+                </div>
+            </div>
+        </aside>
+
+        <!-- BARRA 3: ÁREA PRINCIPAL (AMIGOS / CHAT / CHAMADA DE VOZ & TELA) -->
+        <main class="flex-1 flex flex-col glass-panel min-w-0 relative">
+
+            <!-- HEADER SUPERIOR -->
+            <header class="h-12 px-4 border-b border-black/20 flex items-center justify-between shadow-sm flex-shrink-0 z-10">
+                <div class="flex items-center gap-3 min-w-0">
+                    <!-- Botão Menu Mobile -->
+                    <button onclick="toggleMobileSidebar()" class="md:hidden text-discord-muted hover:text-white p-1">
+                        <i class="fa-solid fa-bars text-lg"></i>
+                    </button>
+
+                    <!-- Título Dinâmico do Header -->
+                    <div id="header-friends-nav" class="flex items-center gap-2 sm:gap-4 overflow-x-auto">
+                        <div class="flex items-center gap-2 font-bold text-white text-sm pr-2 border-r border-white/10">
+                            <i class="fa-solid fa-user-group text-discord-muted"></i>
+                            <span>Amigos</span>
+                        </div>
+                        <button onclick="switchFriendsTab('online')" id="tab-online" class="px-2 py-1 rounded text-xs sm:text-sm font-medium bg-discord-active text-white transition">Disponível</button>
+                        <button onclick="switchFriendsTab('all')" id="tab-all" class="px-2 py-1 rounded text-xs sm:text-sm font-medium text-discord-muted hover:bg-discord-hover hover:text-discord-text transition">Todos</button>
+                        <button onclick="switchFriendsTab('add')" id="tab-add" class="px-2.5 py-1 rounded text-xs sm:text-sm font-semibold bg-discord-green text-white hover:bg-emerald-600 transition">Adicionar Amigo</button>
+                    </div>
+
+                    <div id="header-chat-nav" class="hidden flex items-center gap-2.5 min-w-0">
+                        <span class="text-discord-muted text-lg font-bold">@</span>
+                        <img id="chat-header-avatar" src="" class="w-6 h-6 rounded-full object-cover">
+                        <span id="chat-header-name" class="font-bold text-white text-sm truncate">Amigo</span>
+                        <span id="chat-header-status" class="w-2.5 h-2.5 rounded-full bg-discord-green flex-shrink-0"></span>
+                    </div>
+                </div>
+
+                <!-- Ações do Header (Iniciar Chamada / Transmitir Tela) -->
+                <div class="flex items-center gap-2">
+                    <button id="header-call-btn" onclick="startVoiceCall()" class="hidden px-3 py-1.5 rounded-md bg-discord-green hover:bg-emerald-600 text-white text-xs font-semibold flex items-center gap-2 transition shadow cursor-pointer" title="Iniciar Chamada de Voz">
+                        <i class="fa-solid fa-phone-volume"></i>
+                        <span class="hidden sm:inline">Ligar</span>
+                    </button>
+                    <button id="header-screen-btn" onclick="startCallWithScreenShare()" class="hidden px-3 py-1.5 rounded-md bg-discord-blurple hover:bg-discord-blurpleHover text-white text-xs font-semibold flex items-center gap-2 transition shadow cursor-pointer" title="Ligar e Transmitir Tela">
+                        <i class="fa-solid fa-desktop"></i>
+                        <span class="hidden sm:inline">Transmitir Tela</span>
+                    </button>
+                </div>
+            </header>
+
+            <!-- ========================================== -->
+            <!-- ÁREA DE CHAMADA DE VOZ & LIVE STREAMING 3D -->
+            <!-- ========================================== -->
+            <section id="voice-call-stage" class="hidden bg-[#18191c]/95 border-b border-black/40 p-4 flex flex-col gap-4 transition-all">
+                <!-- Banner de Aviso (Ex: Modo Ouvinte sem microfone) -->
+                <div id="mic-warning-banner" class="hidden bg-discord-yellow/15 border border-discord-yellow/40 text-discord-yellow px-3 py-2 rounded-lg text-xs flex items-center justify-between">
+                    <div class="flex items-center gap-2">
+                        <i class="fa-solid fa-microphone-slash"></i>
+                        <span><strong>Modo Ouvinte Ativo:</strong> Nenhum microfone foi detectado ou permitido. Você está na chamada e pode ouvir e transmitir tela normalmente!</span>
+                    </div>
+                    <button onclick="document.getElementById('mic-warning-banner').classList.add('hidden')" class="hover:text-white ml-2">
+                        <i class="fa-solid fa-xmark"></i>
+                    </button>
+                </div>
+
+                <!-- Container Principal da Call (Video/Tela + Cards 3D dos Participantes) -->
+                <div class="flex flex-col lg:flex-row gap-4 items-center justify-center max-h-[55vh]">
+                    
+                    <!-- Player de Transmissão de Tela (Aparece quando alguém transmite) -->
+                    <div id="screen-share-container" class="hidden relative w-full lg:w-2/3 bg-black rounded-xl overflow-hidden border-2 border-discord-blurple shadow-2xl aspect-video flex items-center justify-center">
+                        <video id="screen-video" autoplay playsinline muted class="w-full h-full object-contain bg-black"></video>
+                        <!-- Canvas Fallback caso o navegador/iframe bloqueie getDisplayMedia -->
+                        <canvas id="simulated-screen-canvas" class="hidden w-full h-full object-contain"></canvas>
+
+                        <div class="absolute top-3 left-3 flex items-center gap-2 bg-black/75 backdrop-blur-md px-2.5 py-1 rounded-md border border-white/10">
+                            <span class="bg-discord-red text-white text-[10px] font-extrabold px-1.5 py-0.5 rounded uppercase live-badge">AO VIVO</span>
+                            <span id="screen-sharer-label" class="text-xs font-semibold text-white">Transmissão de Tela</span>
+                        </div>
+                        <button onclick="toggleFullscreenScreen()" class="absolute bottom-3 right-3 bg-black/70 hover:bg-black text-white p-2 rounded-lg text-xs transition" title="Tela Cheia">
+                            <i class="fa-solid fa-expand"></i>
+                        </button>
+                    </div>
+
+                    <!-- Grid de Participantes 3D -->
+                    <div id="call-participants-grid" class="flex flex-wrap items-center justify-center gap-4 w-full lg:flex-1">
+                        <!-- Cards dos participantes gerados dinamicamente -->
+                    </div>
+                </div>
+
+                <!-- Barra de Controles da Chamada -->
+                <div class="flex items-center justify-center gap-3 pt-1">
+                    <button id="call-ctrl-mic" onclick="toggleMute()" class="w-11 h-11 rounded-full bg-[#2b2d31] hover:bg-[#383a40] text-white flex items-center justify-center transition shadow-md" title="Mutar / Desmutar">
+                        <i class="fa-solid fa-microphone"></i>
+                    </button>
+                    <button id="call-ctrl-screen" onclick="toggleScreenShare()" class="px-4 h-11 rounded-full bg-[#2b2d31] hover:bg-discord-blurple text-white text-xs font-semibold flex items-center gap-2 transition shadow-md" title="Compartilhar Tela">
+                        <i class="fa-solid fa-desktop"></i>
+                        <span id="call-screen-text">Transmitir Tela</span>
+                    </button>
+                    <button onclick="simulateFriendSpeaking()" class="px-3 h-11 rounded-full bg-[#2b2d31] hover:bg-[#383a40] text-discord-muted hover:text-white text-xs flex items-center gap-1.5 transition" title="Testar Áudio do Amigo">
+                        <i class="fa-solid fa-volume-high"></i>
+                        <span class="hidden sm:inline">Testar Voz</span>
+                    </button>
+                    <button onclick="leaveCall()" class="w-12 h-11 rounded-full bg-discord-red hover:bg-red-600 text-white flex items-center justify-center transition shadow-lg shadow-discord-red/30" title="Encerrar Chamada">
+                        <i class="fa-solid fa-phone-slash"></i>
+                    </button>
+                </div>
+            </section>
+
+            <!-- ========================================== -->
+            <!-- VIEW A: PAINEL DE AMIGOS                   -->
+            <!-- ========================================== -->
+            <div id="view-friends" class="flex-1 flex flex-col p-5 overflow-y-auto">
+                <!-- Aba: Adicionar Amigo -->
+                <div id="friends-add-section" class="hidden max-w-2xl">
+                    <h2 class="text-base font-bold text-white uppercase tracking-wide">Adicionar Amigo</h2>
+                    <p class="text-xs text-discord-muted mt-1 mb-4">Você pode adicionar amigos com o nome de usuário deles no NexusCord 3D. (Ou abra outra aba do navegador para conversar entre si!)</p>
+
+                    <form onsubmit="handleAddFriend(event)" class="flex items-center bg-[#1e1f22] rounded-lg px-4 py-2.5 border border-black/40 focus-within:border-discord-blurple transition">
+                        <input type="text" id="add-friend-input" placeholder="Digite um nome de usuário (ex: CyberNinja#1337)" class="flex-1 bg-transparent text-sm text-white focus:outline-none">
+                        <button type="submit" class="bg-discord-blurple hover:bg-discord-blurpleHover text-white text-xs font-semibold px-4 py-2 rounded transition ml-2 cursor-pointer">
+                            Enviar Pedido de Amizade
+                        </button>
+                    </form>
+
+                    <!-- Sugestões Rápidas -->
+                    <div class="mt-6">
+                        <h3 class="text-xs font-bold uppercase text-discord-muted mb-3">Sugestões da Comunidade 3D</h3>
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3" id="suggested-friends-list">
+                            <!-- Preenchido via JS -->
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Aba: Lista de Amigos (Disponível / Todos) -->
+                <div id="friends-list-section" class="flex-1 flex flex-col">
+                    <div class="text-xs font-bold uppercase text-discord-muted tracking-wider mb-3" id="friends-count-label">
+                        Disponível — 0
+                    </div>
+                    <div id="friends-cards-container" class="divide-y divide-white/5">
+                        <!-- Lista de amigos renderizada via JS -->
+                    </div>
+                </div>
+            </div>
+
+            <!-- ========================================== -->
+            <!-- VIEW B: CHAT DIRETO COM AMIGO              -->
+            <!-- ========================================== -->
+            <div id="view-chat" class="hidden flex-1 flex flex-col min-h-0">
+                <!-- Área de Mensagens -->
+                <div id="chat-messages-container" class="flex-1 overflow-y-auto p-4 space-y-4 selectable">
+                    <!-- Mensagens renderizadas via JS -->
+                </div>
+
+                <!-- Indicador de Digitando -->
+                <div id="typing-indicator" class="hidden px-4 py-1 text-xs text-discord-muted flex items-center gap-2">
+                    <span class="flex gap-1">
+                        <span class="w-1.5 h-1.5 bg-discord-text rounded-full animate-bounce"></span>
+                        <span class="w-1.5 h-1.5 bg-discord-text rounded-full animate-bounce" style="animation-delay: 0.15s"></span>
+                        <span class="w-1.5 h-1.5 bg-discord-text rounded-full animate-bounce" style="animation-delay: 0.3s"></span>
+                    </span>
+                    <span id="typing-text">Amigo está digitando...</span>
+                </div>
+
+                <!-- Barra de Input de Mensagem -->
+                <div class="px-4 pb-5 pt-2 flex-shrink-0">
+                    <form onsubmit="handleSendMessage(event)" class="bg-discord-input rounded-lg px-4 py-2.5 flex items-center gap-3 shadow-inner">
+                        <button type="button" onclick="sendQuickGif()" class="text-discord-muted hover:text-white transition" title="Enviar Imagem/GIF Gamer">
+                            <i class="fa-solid fa-circle-plus text-lg"></i>
+                        </button>
+                        <input type="text" id="chat-message-input" autocomplete="off" placeholder="Conversar com @Amigo" class="flex-1 bg-transparent text-sm text-white placeholder-discord-muted focus:outline-none">
+                        
+                        <!-- Emojis Rápidos -->
+                        <div class="flex items-center gap-2">
+                            <button type="button" onclick="insertEmoji('🔥')" class="hover:scale-125 transition text-base">🔥</button>
+                            <button type="button" onclick="insertEmoji('😂')" class="hover:scale-125 transition text-base">😂</button>
+                            <button type="button" onclick="insertEmoji('🎮')" class="hover:scale-125 transition text-base">🎮</button>
+                            <button type="submit" class="text-discord-blurple hover:text-white transition pl-1" title="Enviar Mensagem">
+                                <i class="fa-solid fa-paper-plane"></i>
+                            </button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+
+        </main>
+    </div>
+
+    <!-- ========================================== -->
+    <!-- MODAL: EDITAR PERFIL & STATUS              -->
+    <!-- ========================================== -->
+    <div id="profile-modal" class="hidden fixed inset-0 z-50 bg-black/70 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="bg-[#313338] w-full max-w-md rounded-xl border border-white/10 shadow-2xl p-6">
+            <div class="flex items-center justify-between mb-4">
+                <h3 class="text-lg font-bold text-white">Editar Perfil</h3>
+                <button onclick="closeProfileModal()" class="text-discord-muted hover:text-white">
+                    <i class="fa-solid fa-xmark text-lg"></i>
+                </button>
+            </div>
+
+            <div class="space-y-4">
+                <div class="flex items-center gap-4">
+                    <img id="edit-avatar-preview" src="" class="w-16 h-16 rounded-full object-cover border-2 border-discord-blurple">
+                    <div>
+                        <button type="button" onclick="document.getElementById('edit-avatar-input').click()" class="bg-discord-blurple hover:bg-discord-blurpleHover text-white text-xs font-semibold px-3 py-2 rounded transition">
+                            Alterar Avatar
+                        </button>
+                        <input type="file" id="edit-avatar-input" accept="image/*" class="hidden">
+                        <p class="text-[11px] text-discord-muted mt-1">Salvo automaticamente no navegador.</p>
+                    </div>
+                </div>
+
+                <div>
+                    <label class="block text-xs font-bold uppercase text-discord-muted mb-1">Nome de Exibição</label>
+                    <input type="text" id="edit-username-input" class="w-full bg-[#1e1f22] text-white text-sm rounded px-3 py-2 focus:outline-none border border-transparent focus:border-discord-blurple">
+                </div>
+
+                <div>
+                    <label class="block text-xs font-bold uppercase text-discord-muted mb-1">Status Online</label>
+                    <select id="edit-status-select" class="w-full bg-[#1e1f22] text-white text-sm rounded px-3 py-2 focus:outline-none">
+                        <option value="online">🟢 Online</option>
+                        <option value="idle">🟡 Ausente</option>
+                        <option value="dnd">🔴 Não Perturbe</option>
+                    </select>
+                </div>
+
+                <div class="flex justify-end gap-2 pt-3 border-t border-white/10">
+                    <button onclick="closeProfileModal()" class="px-4 py-2 text-xs font-semibold text-discord-text hover:underline">Cancelar</button>
+                    <button onclick="saveProfileChanges()" class="px-4 py-2 rounded bg-discord-green hover:bg-emerald-600 text-white text-xs font-semibold transition">Salvar Alterações</button>
+                </div>
+            </div>
         </div>
-      `;
-      membersList.appendChild(item);
+    </div>
 
-      // Sub-lista dentro do canal de voz "Call Geral"
-      if (m.inVoice) {
-        const vRow = document.createElement("div");
-        vRow.className = "voice-user-row";
-        vRow.innerHTML = `
-          <div class="voice-avatar-wrap ${m.speaking ? 'speaking-ring' : ''}" data-avatar-peer="${pid}">
-            ${m.pfp ? `<img src="${m.pfp}" alt="">` : `<div class="voice-avatar-fallback">${m.name.charAt(0).toUpperCase()}</div>`}
-          </div>
-          <span style="white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${escapeHTML(m.name)}</span>
-        `;
-        voiceUsersList.appendChild(vRow);
-      }
-    });
-  }
+    <!-- ========================================== -->
+    <!-- JAVASCRIPT: LÓGICA 3D, AUTH, CHAT & WEBRTC -->
+    <!-- ========================================== -->
+    <script>
+        /**
+         * =====================================================================
+         * 1. MOTOR 3D INTERATIVO (THREE.JS)
+         * Cria um universo geométrico 3D flutuante responsivo ao mouse e áudio
+         * =====================================================================
+         */
+        let scene, camera, renderer, particlesMesh, shapesGroup;
+        let mouseX = 0, mouseY = 0;
+        let currentThemeIndex = 0;
+        const themes3D = [
+            { name: 'Discord Blurple', primary: 0x5865f2, secondary: 0x23a559, fog: 0x1e1f22 },
+            { name: 'Cyber Neon', primary: 0xeb459e, secondary: 0x00a8fc, fog: 0x16171d },
+            { name: 'Matrix Emerald', primary: 0x23a559, secondary: 0xf0b232, fog: 0x121915 }
+        ];
 
-  // Copiar código da sala ao clicar
-  document.getElementById("copyCodeBtn").addEventListener("click", () => {
-    navigator.clipboard.writeText(roomCode);
-    const btn = document.getElementById("copyCodeBtn");
-    const old = btn.textContent;
-    btn.textContent = "Copiado!";
-    setTimeout(() => btn.textContent = old, 1500);
-  });
+        function initThreeJS() {
+            const canvas = document.getElementById('bg-canvas');
+            scene = new THREE.Scene();
+            scene.fog = new THREE.FogExp2(themes3D[0].fog, 0.035);
 
-  function escapeHTML(str) {
-    return str.replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]));
-  }
+            camera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 0.1, 1000);
+            camera.position.z = 22;
 
-  // Inicializa carregando perfil salvo
-  loadSavedProfile();
-</script>
+            renderer = new THREE.WebGLRenderer({ canvas: canvas, alpha: true, antialias: true });
+            renderer.setSize(window.innerWidth, window.innerHeight);
+            renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+
+            // Luzes
+            const ambientLight = new THREE.AmbientLight(0xffffff, 0.6);
+            scene.add(ambientLight);
+
+            const pointLight1 = new THREE.PointLight(0x5865f2, 2, 50);
+            pointLight1.position.set(10, 10, 10);
+            scene.add(pointLight1);
+
+            const pointLight2 = new THREE.PointLight(0x23a559, 1.5, 50);
+            pointLight2.position.set(-10, -10, 10);
+            scene.add(pointLight2);
+
+            // Grupo de Poliedros 3D Flutuantes
+            shapesGroup = new THREE.Group();
+            const geometries = [
+                new THREE.IcosahedronGeometry(1.4, 0),
+                new THREE.OctahedronGeometry(1.2, 0),
+                new THREE.TorusGeometry(1.0, 0.3, 12, 24)
+            ];
+
+            for (let i = 0; i < 16; i++) {
+                const geom = geometries[i % geometries.length];
+                const mat = new THREE.MeshStandardMaterial({
+                    color: i % 2 === 0 ? themes3D[0].primary : themes3D[0].secondary,
+                    wireframe: i % 3 === 0,
+                    roughness: 0.3,
+                    metalness: 0.7,
+                    transparent: true,
+                    opacity: 0.45
+                });
+                const mesh = new THREE.Mesh(geom, mat);
+                mesh.position.set(
+                    (Math.random() - 0.5) * 38,
+                    (Math.random() - 0.5) * 24,
+                    (Math.random() - 0.5) * 18 - 5
+                );
+                mesh.rotation.set(Math.random() * Math.PI, Math.random() * Math.PI, 0);
+                mesh.userData = {
+                    rotSpeedX: (Math.random() - 0.5) * 0.012,
+                    rotSpeedY: (Math.random() - 0.5) * 0.012,
+                    floatOffset: Math.random() * Math.PI * 2
+                };
+                shapesGroup.add(mesh);
+            }
+            scene.add(shapesGroup);
+
+            // Partículas Estelares
+            const particlesGeometry = new THREE.BufferGeometry();
+            const count = 450;
+            const positions = new Float32Array(count * 3);
+            for (let i = 0; i < count * 3; i++) {
+                positions[i] = (Math.random() - 0.5) * 60;
+            }
+            particlesGeometry.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+            const particlesMaterial = new THREE.PointsMaterial({
+                size: 0.14,
+                color: 0x8ea1e1,
+                transparent: true,
+                opacity: 0.65
+            });
+            particlesMesh = new THREE.Points(particlesGeometry, particlesMaterial);
+            scene.add(particlesMesh);
+
+            // Eventos de Mouse e Resize
+            document.addEventListener('mousemove', (e) => {
+                mouseX = (e.clientX / window.innerWidth - 0.5) * 2;
+                mouseY = (e.clientY / window.innerHeight - 0.5) * 2;
+            });
+
+            window.addEventListener('resize', () => {
+                camera.aspect = window.innerWidth / window.innerHeight;
+                camera.updateProjectionMatrix();
+                renderer.setSize(window.innerWidth, window.innerHeight);
+            });
+        }
+
+        function animate3D() {
+            requestAnimationFrame(animate3D);
+            const time = Date.now() * 0.001;
+
+            if (shapesGroup) {
+                shapesGroup.children.forEach((mesh) => {
+                    mesh.rotation.x += mesh.userData.rotSpeedX;
+                    mesh.rotation.y += mesh.userData.rotSpeedY;
+                    mesh.position.y += Math.sin(time + mesh.userData.floatOffset) * 0.006;
+                });
+                // Movimento suave da câmera com o mouse
+                camera.position.x += (mouseX * 2.5 - camera.position.x) * 0.04;
+                camera.position.y += (-mouseY * 2.5 - camera.position.y) * 0.04;
+                camera.lookAt(scene.position);
+            }
+
+            if (particlesMesh) {
+                particlesMesh.rotation.y = time * 0.04;
+            }
+
+            renderer.render(scene, camera);
+        }
+
+        function toggle3DTheme() {
+            currentThemeIndex = (currentThemeIndex + 1) % themes3D.length;
+            const theme = themes3D[currentThemeIndex];
+            scene.fog.color.setHex(theme.fog);
+            shapesGroup.children.forEach((mesh, idx) => {
+                mesh.material.color.setHex(idx % 2 === 0 ? theme.primary : theme.secondary);
+            });
+            showToast(`Tema 3D alterado: ${theme.name}`, 'info');
+        }
+
+        /**
+         * =====================================================================
+         * 2. ESTADO GLOBAL, STORAGE PERSISTENTE E AUTENTICAÇÃO
+         * =====================================================================
+         */
+        const STORAGE_KEY_USER = 'nexuscord_current_user_v1';
+        const STORAGE_KEY_ACCOUNTS = 'nexuscord_accounts_v1';
+        const STORAGE_KEY_FRIENDS = 'nexuscord_friends_v1';
+        const STORAGE_KEY_CHATS = 'nexuscord_chats_v1';
+
+        let isRegisterMode = false;
+        let currentUser = null;
+        let activeFriendId = null;
+        let currentFriendsTab = 'online';
+
+        // Canal de comunicação em tempo real entre abas do navegador
+        const broadcastChannel = ('BroadcastChannel' in window) ? new BroadcastChannel('nexuscord_realtime_channel') : null;
+
+        // Amigos Bots Pré-configurados Inteligentes
+        const defaultBots = [
+            {
+                id: 'bot-cyberninja',
+                username: 'CyberNinja#1337',
+                avatar: 'https://api.dicebear.com/7.x/bottts/svg?seed=CyberNinja&backgroundColor=5865f2',
+                status: 'online',
+                activity: 'Jogando Valorant 3D',
+                isBot: true,
+                replies: [
+                    'E aí! Bora puxar uma call e compartilhar a tela? 🎮',
+                    'Esse visual 3D do NexusCord ficou insano demais!',
+                    'Tô online aqui, se quiser testar a transmissão de tela só clicar no ícone do monitor ali em cima!'
+                ]
+            },
+            {
+                id: 'bot-lunagamer',
+                username: 'LunaGamer',
+                avatar: 'https://api.dicebear.com/7.x/avataaars/svg?seed=LunaStar&backgroundColor=eb459e',
+                status: 'online',
+                activity: 'Ouvindo Lo-Fi Synthwave',
+                isBot: true,
+                replies: [
+                    'Oi! Tudo bem por aí? ✨',
+                    'Adorei seu avatar! Quer entrar em ligação?',
+                    'Pode entrar na call mesmo sem microfone, eu falo por nós dois haha 😄'
+                ]
+            },
+            {
+                id: 'bot-alexdev',
+                username: 'AlexDev',
+                avatar: 'https://api.dicebear.com/7.x/bottts/svg?seed=NeonKnight&backgroundColor=23a559',
+                status: 'idle',
+                activity: 'Codando em WebGL',
+                isBot: true,
+                replies: [
+                    'Salve! Precisando de ajuda com código ou quer testar o chat?',
+                    'Dica: você pode abrir outra aba do navegador e conversar em tempo real entre abas!'
+                ]
+            }
+        ];
+
+        // Toast Notification System (Substitui alert())
+        function showToast(message, type = 'success') {
+            const container = document.getElementById('toast-container');
+            const toast = document.createElement('div');
+            const colors = {
+                success: 'bg-discord-green text-white',
+                error: 'bg-discord-red text-white',
+                info: 'bg-discord-blurple text-white',
+                warning: 'bg-discord-yellow text-gray-900'
+            };
+            const icons = {
+                success: 'fa-circle-check',
+                error: 'fa-circle-exclamation',
+                info: 'fa-circle-info',
+                warning: 'fa-triangle-exclamation'
+            };
+            toast.className = `${colors[type] || colors.info} px-4 py-2.5 rounded-lg shadow-xl text-xs font-semibold flex items-center gap-2.5 pointer-events-auto transform transition-all duration-300 translate-x-0`;
+            toast.innerHTML = `<i class="fa-solid ${icons[type]} text-sm"></i><span>${message}</span>`;
+            container.appendChild(toast);
+
+            setTimeout(() => {
+                toast.style.opacity = '0';
+                toast.style.transform = 'translateX(20px)';
+                setTimeout(() => toast.remove(), 300);
+            }, 3500);
+        }
+
+        // Alternar entre Login e Cadastro
+        function toggleAuthMode() {
+            isRegisterMode = !isRegisterMode;
+            document.getElementById('auth-title').textContent = isRegisterMode ? 'Criar uma conta' : 'Boas-vindas de volta!';
+            document.getElementById('auth-subtitle').textContent = isRegisterMode ? 'Escolha seu avatar 3D, username e senha para começar.' : 'Estamos muito animados em te ver novamente no NexusCord 3D!';
+            document.getElementById('auth-submit-btn').textContent = isRegisterMode ? 'Criar Conta e Entrar' : 'Entrar';
+            document.getElementById('auth-toggle-text').textContent = isRegisterMode ? 'Já tem uma conta?' : 'Precisando de uma conta?';
+            document.getElementById('auth-toggle-btn').textContent = isRegisterMode ? 'Entrar' : 'Registre-se';
+        }
+
+        // Selecionar Avatar Preset
+        function selectPresetAvatar(seed) {
+            const url = `https://api.dicebear.com/7.x/bottts/svg?seed=${seed}&backgroundColor=5865f2`;
+            document.getElementById('auth-avatar-preview').src = url;
+        }
+
+        // Upload de Foto de Perfil Local (Redimensionada para caber no localStorage)
+        document.getElementById('avatar-upload').addEventListener('change', function(e) {
+            handleImageUpload(e.target.files[0], (dataUrl) => {
+                document.getElementById('auth-avatar-preview').src = dataUrl;
+                showToast('Foto de perfil carregada!', 'success');
+            });
+        });
+
+        document.getElementById('edit-avatar-input').addEventListener('change', function(e) {
+            handleImageUpload(e.target.files[0], (dataUrl) => {
+                document.getElementById('edit-avatar-preview').src = dataUrl;
+            });
+        });
+
+        function handleImageUpload(file, callback) {
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = function(event) {
+                const img = new Image();
+                img.onload = function() {
+                    const canvas = document.createElement('canvas');
+                    const size = 160;
+                    canvas.width = size;
+                    canvas.height = size;
+                    const ctx = canvas.getContext('2d');
+                    ctx.drawImage(img, 0, 0, size, size);
+                    callback(canvas.toDataURL('image/jpeg', 0.85));
+                };
+                img.src = event.target.result;
+            };
+            reader.readAsDataURL(file);
+        }
+
+        // Submissão do Formulário de Login / Cadastro
+        document.getElementById('auth-form').addEventListener('submit', function(e) {
+            e.preventDefault();
+            const username = document.getElementById('auth-username').value.trim();
+            const password = document.getElementById('auth-password').value.trim();
+            const avatar = document.getElementById('auth-avatar-preview').src;
+
+            if (!username || !password) {
+                showToast('Preencha o nome de usuário e a senha.', 'error');
+                return;
+            }
+
+            let accounts = JSON.parse(localStorage.getItem(STORAGE_KEY_ACCOUNTS) || '{}');
+            const key = username.toLowerCase();
+
+            if (isRegisterMode) {
+                if (accounts[key]) {
+                    showToast('Este nome de usuário já existe! Tente fazer login.', 'warning');
+                    return;
+                }
+                accounts[key] = { username, password, avatar, status: 'online' };
+                localStorage.setItem(STORAGE_KEY_ACCOUNTS, JSON.stringify(accounts));
+                completeLogin(accounts[key]);
+                showToast('Conta criada e salva com sucesso!', 'success');
+            } else {
+                if (accounts[key]) {
+                    if (accounts[key].password !== password) {
+                        showToast('Senha incorreta! Tente novamente.', 'error');
+                        return;
+                    }
+                    // Atualiza avatar se o usuário escolheu um novo na tela de login
+                    accounts[key].avatar = avatar;
+                    localStorage.setItem(STORAGE_KEY_ACCOUNTS, JSON.stringify(accounts));
+                    completeLogin(accounts[key]);
+                } else {
+                    // Cria conta automaticamente no primeiro login para facilitar
+                    accounts[key] = { username, password, avatar, status: 'online' };
+                    localStorage.setItem(STORAGE_KEY_ACCOUNTS, JSON.stringify(accounts));
+                    completeLogin(accounts[key]);
+                    showToast(`Conta "${username}" criada e conectada!`, 'success');
+                }
+            }
+        });
+
+        // Login Simulado com Google
+        function loginWithGoogle() {
+            const randomId = Math.floor(100 + Math.random() * 899);
+            const googleUser = {
+                username: `GooglePlayer_${randomId}`,
+                password: 'google-oauth-token',
+                avatar: `https://api.dicebear.com/7.x/avataaars/svg?seed=Google${randomId}&backgroundColor=4285f4`,
+                status: 'online',
+                provider: 'google'
+            };
+            let accounts = JSON.parse(localStorage.getItem(STORAGE_KEY_ACCOUNTS) || '{}');
+            accounts[googleUser.username.toLowerCase()] = googleUser;
+            localStorage.setItem(STORAGE_KEY_ACCOUNTS, JSON.stringify(accounts));
+            completeLogin(googleUser);
+            showToast(`Conectado com Google como ${googleUser.username}!`, 'success');
+        }
+
+        function completeLogin(userObj) {
+            currentUser = userObj;
+            localStorage.setItem(STORAGE_KEY_USER, JSON.stringify(currentUser));
+
+            // Inicializar lista de amigos se vazia
+            if (!localStorage.getItem(STORAGE_KEY_FRIENDS)) {
+                localStorage.setItem(STORAGE_KEY_FRIENDS, JSON.stringify(defaultBots));
+            }
+
+            // Atualizar UI do Painel do Usuário
+            updateUserPanelUI();
+
+            // Alternar telas
+            document.getElementById('auth-screen').classList.add('hidden');
+            document.getElementById('app-screen').classList.remove('hidden');
+
+            renderFriendsAndDMs();
+            announcePresence();
+        }
+
+        function logoutUser() {
+            leaveCall();
+            localStorage.removeItem(STORAGE_KEY_USER);
+            currentUser = null;
+            document.getElementById('app-screen').classList.add('hidden');
+            document.getElementById('auth-screen').classList.remove('hidden');
+            showToast('Você saiu da sua conta.', 'info');
+        }
+
+        function updateUserPanelUI() {
+            if (!currentUser) return;
+            document.getElementById('current-user-name').textContent = currentUser.username;
+            document.getElementById('current-user-avatar').src = currentUser.avatar;
+            const statusMap = {
+                online: { color: 'bg-discord-green', label: 'Online' },
+                idle: { color: 'bg-discord-yellow', label: 'Ausente' },
+                dnd: { color: 'bg-discord-red', label: 'Não Perturbe' }
+            };
+            const st = statusMap[currentUser.status || 'online'];
+            document.getElementById('current-user-status-dot').className = `absolute bottom-0 right-0 w-2.5 h-2.5 rounded-full ${st.color} border-2 border-discord-userpanel`;
+            document.getElementById('current-user-tag').textContent = st.label;
+        }
+
+        // Modal de Edição de Perfil
+        function openProfileModal() {
+            document.getElementById('edit-avatar-preview').src = currentUser.avatar;
+            document.getElementById('edit-username-input').value = currentUser.username;
+            document.getElementById('edit-status-select').value = currentUser.status || 'online';
+            document.getElementById('profile-modal').classList.remove('hidden');
+        }
+
+        function closeProfileModal() {
+            document.getElementById('profile-modal').classList.add('hidden');
+        }
+
+        function saveProfileChanges() {
+            const newName = document.getElementById('edit-username-input').value.trim();
+            const newAvatar = document.getElementById('edit-avatar-preview').src;
+            const newStatus = document.getElementById('edit-status-select').value;
+
+            if (newName) currentUser.username = newName;
+            currentUser.avatar = newAvatar;
+            currentUser.status = newStatus;
+
+            localStorage.setItem(STORAGE_KEY_USER, JSON.stringify(currentUser));
+            updateUserPanelUI();
+            renderCallParticipants();
+            closeProfileModal();
+            showToast('Perfil atualizado!', 'success');
+        }
+
+        /**
+         * =====================================================================
+         * 3. SISTEMA DE AMIGOS & CHAT EM TEMPO REAL (BOTS + MULTI-ABA)
+         * =====================================================================
+         */
+        function getFriends() {
+            return JSON.parse(localStorage.getItem(STORAGE_KEY_FRIENDS) || '[]');
+        }
+
+        function saveFriends(friends) {
+            localStorage.setItem(STORAGE_KEY_FRIENDS, JSON.stringify(friends));
+        }
+
+        function getChats() {
+            return JSON.parse(localStorage.getItem(STORAGE_KEY_CHATS) || '{}');
+        }
+
+        function saveChats(chats) {
+            localStorage.setItem(STORAGE_KEY_CHATS, JSON.stringify(chats));
+        }
+
+        function switchView(view) {
+            if (view === 'friends') {
+                activeFriendId = null;
+                document.getElementById('view-friends').classList.remove('hidden');
+                document.getElementById('view-chat').classList.add('hidden');
+                document.getElementById('header-friends-nav').classList.remove('hidden');
+                document.getElementById('header-chat-nav').classList.add('hidden');
+                document.getElementById('header-call-btn').classList.add('hidden');
+                document.getElementById('header-screen-btn').classList.add('hidden');
+                document.getElementById('btn-nav-friends').classList.add('bg-discord-active', 'text-white');
+                renderFriendsAndDMs();
+            } else if (view === 'chat') {
+                document.getElementById('view-friends').classList.add('hidden');
+                document.getElementById('view-chat').classList.remove('hidden');
+                document.getElementById('header-friends-nav').classList.add('hidden');
+                document.getElementById('header-chat-nav').classList.remove('hidden');
+                document.getElementById('header-call-btn').classList.remove('hidden');
+                document.getElementById('header-screen-btn').classList.remove('hidden');
+                document.getElementById('btn-nav-friends').classList.remove('bg-discord-active', 'text-white');
+            }
+        }
+
+        function switchFriendsTab(tab) {
+            switchView('friends');
+            currentFriendsTab = tab;
+
+            ['online', 'all', 'add'].forEach(t => {
+                const el = document.getElementById(`tab-${t}`);
+                if (t === 'add') {
+                    el.className = tab === 'add'
+                        ? 'px-2.5 py-1 rounded text-xs sm:text-sm font-semibold bg-transparent text-discord-green border border-discord-green transition'
+                        : 'px-2.5 py-1 rounded text-xs sm:text-sm font-semibold bg-discord-green text-white hover:bg-emerald-600 transition';
+                } else {
+                    el.className = tab === t
+                        ? 'px-2 py-1 rounded text-xs sm:text-sm font-medium bg-discord-active text-white transition'
+                        : 'px-2 py-1 rounded text-xs sm:text-sm font-medium text-discord-muted hover:bg-discord-hover hover:text-discord-text transition';
+                }
+            });
+
+            if (tab === 'add') {
+                document.getElementById('friends-add-section').classList.remove('hidden');
+                document.getElementById('friends-list-section').classList.add('hidden');
+                renderSuggestedFriends();
+            } else {
+                document.getElementById('friends-add-section').classList.add('hidden');
+                document.getElementById('friends-list-section').classList.remove('hidden');
+                renderFriendsAndDMs();
+            }
+        }
+
+        function handleAddFriend(e) {
+            e.preventDefault();
+            const input = document.getElementById('add-friend-input');
+            const name = input.value.trim();
+            if (!name) return;
+
+            addFriendByName(name);
+            input.value = '';
+        }
+
+        function addFriendByName(name) {
+            const friends = getFriends();
+            if (friends.some(f => f.username.toLowerCase() === name.toLowerCase())) {
+                showToast(`${name} já está na sua lista de amigos!`, 'warning');
+                return;
+            }
+
+            const newFriend = {
+                id: 'friend-' + Date.now(),
+                username: name,
+                avatar: `https://api.dicebear.com/7.x/avataaars/svg?seed=${encodeURIComponent(name)}&backgroundColor=5865f2`,
+                status: 'online',
+                activity: 'Online no NexusCord 3D',
+                isBot: true,
+                replies: [
+                    `Opa! Valeu por me adicionar, ${currentUser.username}! 🤝`,
+                    'Tô pronto pra jogar ou entrar em chamada!',
+                    'Manda aí o que você tá achando do NexusCord 3D!'
+                ]
+            };
+
+            friends.push(newFriend);
+            saveFriends(friends);
+            renderFriendsAndDMs();
+            showToast(`Pedido aceito! ${name} agora é seu amigo.`, 'success');
+
+            // Notificar outras abas
+            if (broadcastChannel) {
+                broadcastChannel.postMessage({ type: 'FRIEND_ADDED', from: currentUser, target: name });
+            }
+        }
+
+        function renderSuggestedFriends() {
+            const suggestions = [
+                { name: 'ShadowStriker#99', desc: 'FPS & Battle Royale' },
+                { name: 'PixelQueen', desc: 'Streamer & Designer 3D' },
+                { name: 'ByteWizard', desc: 'Desenvolvedor WebGL' },
+                { name: 'NovaHorizon', desc: 'RPG & Aventura' }
+            ];
+            const container = document.getElementById('suggested-friends-list');
+            container.innerHTML = suggestions.map(s => `
+                <div class="bg-[#2b2d31] p-3 rounded-lg flex items-center justify-between border border-white/5">
+                    <div class="flex items-center gap-2.5">
+                        <img src="https://api.dicebear.com/7.x/bottts/svg?seed=${s.name}&backgroundColor=5865f2" class="w-9 h-9 rounded-full">
+                        <div>
+                            <div class="text-xs font-bold text-white">${s.name}</div>
+                            <div class="text-[11px] text-discord-muted">${s.desc}</div>
+                        </div>
+                    </div>
+                    <button onclick="addFriendByName('${s.name}')" class="px-2.5 py-1.5 rounded bg-discord-blurple hover:bg-discord-blurpleHover text-white text-xs font-semibold transition">
+                        Adicionar
+                    </button>
+                </div>
+            `).join('');
+        }
+
+        function renderFriendsAndDMs() {
+            const friends = getFriends();
+            const dmList = document.getElementById('dm-friends-list');
+            const cardsContainer = document.getElementById('friends-cards-container');
+
+            // Renderizar sidebar de DMs
+            dmList.innerHTML = friends.map(f => {
+                const isSelected = activeFriendId === f.id;
+                const statusColor = f.status === 'online' ? 'bg-discord-green' : (f.status === 'idle' ? 'bg-discord-yellow' : 'bg-discord-red');
+                return `
+                    <button onclick="openChatWithFriend('${f.id}')" class="w-full flex items-center gap-3 px-2.5 py-2 rounded-md ${isSelected ? 'bg-discord-active text-white' : 'text-discord-muted hover:bg-discord-hover hover:text-discord-text'} transition group">
+                        <div class="relative flex-shrink-0">
+                            <img src="${f.avatar}" class="w-8 h-8 rounded-full object-cover bg-discord-servers">
+                            <span class="absolute bottom-0 right-0 w-2.5 h-2.5 rounded-full ${statusColor} border-2 border-discord-sidebar"></span>
+                        </div>
+                        <div class="text-left min-w-0 flex-1">
+                            <div class="text-sm font-medium truncate">${f.username}</div>
+                            <div class="text-[11px] text-discord-muted truncate">${f.activity || 'Online'}</div>
+                        </div>
+                    </button>
+                `;
+            }).join('');
+
+            // Filtrar amigos para a aba principal
+            const filtered = currentFriendsTab === 'online'
+                ? friends.filter(f => f.status === 'online')
+                : friends;
+
+            document.getElementById('friends-count-label').textContent = `${currentFriendsTab === 'online' ? 'Disponível' : 'Todos os Amigos'} — ${filtered.length}`;
+
+            if (filtered.length === 0) {
+                cardsContainer.innerHTML = `
+                    <div class="text-center py-12 text-discord-muted">
+                        <i class="fa-solid fa-user-astronaut text-4xl mb-3 opacity-50"></i>
+                        <p class="text-sm">Nenhum amigo encontrado nesta aba.</p>
+                    </div>
+                `;
+                return;
+            }
+
+            cardsContainer.innerHTML = filtered.map(f => {
+                const statusColor = f.status === 'online' ? 'bg-discord-green' : 'bg-discord-yellow';
+                return `
+                    <div class="flex items-center justify-between py-3 px-2 hover:bg-discord-hover/60 rounded-lg transition group">
+                        <div onclick="openChatWithFriend('${f.id}')" class="flex items-center gap-3 cursor-pointer flex-1 min-w-0">
+                            <div class="relative">
+                                <img src="${f.avatar}" class="w-10 h-10 rounded-full object-cover bg-discord-servers">
+                                <span class="absolute bottom-0 right-0 w-3 h-3 rounded-full ${statusColor} border-2 border-discord-bg"></span>
+                            </div>
+                            <div class="min-w-0">
+                                <div class="text-sm font-bold text-white truncate">${f.username}</div>
+                                <div class="text-xs text-discord-muted truncate">${f.activity || 'Online'}</div>
+                            </div>
+                        </div>
+                        <div class="flex items-center gap-2">
+                            <button onclick="openChatWithFriend('${f.id}')" class="w-9 h-9 rounded-full bg-[#2b2d31] hover:bg-[#1e1f22] text-discord-text flex items-center justify-center transition" title="Enviar Mensagem">
+                                <i class="fa-solid fa-message text-xs"></i>
+                            </button>
+                            <button onclick="openChatAndCall('${f.id}')" class="w-9 h-9 rounded-full bg-[#2b2d31] hover:bg-discord-green text-discord-text hover:text-white flex items-center justify-center transition" title="Iniciar Chamada de Voz">
+                                <i class="fa-solid fa-phone text-xs"></i>
+                            </button>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        function openChatWithFriend(friendId) {
+            const friends = getFriends();
+            const friend = friends.find(f => f.id === friendId);
+            if (!friend) return;
+
+            activeFriendId = friendId;
+            switchView('chat');
+            renderFriendsAndDMs();
+
+            document.getElementById('chat-header-avatar').src = friend.avatar;
+            document.getElementById('chat-header-name').textContent = friend.username;
+            document.getElementById('chat-message-input').placeholder = `Conversar com @${friend.username}`;
+
+            // Criar mensagem de boas-vindas inicial se o chat estiver vazio
+            const chats = getChats();
+            if (!chats[friendId] || chats[friendId].length === 0) {
+                chats[friendId] = [
+                    {
+                        senderId: friend.id,
+                        senderName: friend.username,
+                        senderAvatar: friend.avatar,
+                        text: `Olá ${currentUser.username}! Este é o início do seu histórico de mensagens diretas com ${friend.username}. Clique no botão verde de ligar acima para entrar em call ou transmitir sua tela!`,
+                        timestamp: new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })
+                    }
+                ];
+                saveChats(chats);
+            }
+
+            renderChatMessages();
+        }
+
+        function renderChatMessages() {
+            if (!activeFriendId) return;
+            const chats = getChats();
+            const messages = chats[activeFriendId] || [];
+            const container = document.getElementById('chat-messages-container');
+
+            container.innerHTML = messages.map(msg => `
+                <div class="flex items-start gap-3 hover:bg-black/10 p-1.5 rounded-lg transition">
+                    <img src="${msg.senderAvatar}" class="w-10 h-10 rounded-full object-cover flex-shrink-0 mt-0.5 bg-discord-servers">
+                    <div class="min-w-0 flex-1">
+                        <div class="flex items-baseline gap-2">
+                            <span class="font-bold text-sm text-white hover:underline cursor-pointer">${msg.senderName}</span>
+                            <span class="text-[11px] text-discord-muted">${msg.timestamp}</span>
+                        </div>
+                        ${msg.image ? `<img src="${msg.image}" class="mt-2 max-w-xs rounded-lg border border-white/10 shadow-md">` : ''}
+                        <p class="text-sm text-discord-text leading-relaxed break-words mt-0.5">${escapeHTML(msg.text)}</p>
+                    </div>
+                </div>
+            `).join('');
+
+            container.scrollTop = container.scrollHeight;
+        }
+
+        function handleSendMessage(e) {
+            e.preventDefault();
+            if (!activeFriendId) return;
+
+            const input = document.getElementById('chat-message-input');
+            const text = input.value.trim();
+            if (!text) return;
+
+            appendMessageToChat(activeFriendId, {
+                senderId: currentUser.username,
+                senderName: currentUser.username,
+                senderAvatar: currentUser.avatar,
+                text: text,
+                timestamp: new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })
+            });
+
+            input.value = '';
+
+            // Sincronizar via BroadcastChannel para outras abas abertas
+            if (broadcastChannel) {
+                broadcastChannel.postMessage({
+                    type: 'CHAT_MESSAGE',
+                    fromUser: currentUser,
+                    toFriendId: activeFriendId,
+                    text: text
+                });
+            }
+
+            // Resposta automática do Bot Amigo
+            const friend = getFriends().find(f => f.id === activeFriendId);
+            if (friend && friend.isBot) {
+                const typingEl = document.getElementById('typing-indicator');
+                document.getElementById('typing-text').textContent = `${friend.username} está digitando...`;
+                typingEl.classList.remove('hidden');
+
+                setTimeout(() => {
+                    typingEl.classList.add('hidden');
+                    const replyPool = friend.replies || ['Legal! Bora jogar!'];
+                    const randomReply = replyPool[Math.floor(Math.random() * replyPool.length)];
+                    appendMessageToChat(friend.id, {
+                        senderId: friend.id,
+                        senderName: friend.username,
+                        senderAvatar: friend.avatar,
+                        text: randomReply,
+                        timestamp: new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })
+                    });
+                }, 1100);
+            }
+        }
+
+        function appendMessageToChat(friendId, msgObj) {
+            const chats = getChats();
+            if (!chats[friendId]) chats[friendId] = [];
+            chats[friendId].push(msgObj);
+            saveChats(chats);
+            if (activeFriendId === friendId) {
+                renderChatMessages();
+            }
+        }
+
+        function insertEmoji(emoji) {
+            const input = document.getElementById('chat-message-input');
+            input.value += emoji;
+            input.focus();
+        }
+
+        function sendQuickGif() {
+            if (!activeFriendId) return;
+            const banners = [
+                'https://placehold.co/400x200/5865f2/ffffff?text=GG+WP!+NexusCord+3D',
+                'https://placehold.co/400x200/23a559/ffffff?text=BORA+CALL+GALERA!+%F0%9F%8E%AE'
+            ];
+            const chosen = banners[Math.floor(Math.random() * banners.length)];
+            appendMessageToChat(activeFriendId, {
+                senderId: currentUser.username,
+                senderName: currentUser.username,
+                senderAvatar: currentUser.avatar,
+                text: 'Enviou um card rápido:',
+                image: chosen,
+                timestamp: new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })
+            });
+        }
+
+        function escapeHTML(str) {
+            return str.replace(/[&<>'"]/g, tag => ({
+                '&': '&amp;',
+                '<': '&lt;',
+                '>': '&gt;',
+                "'": '&#39;',
+                '"': '&quot;'
+            }[tag] || tag));
+        }
+
+        // Listener de Comunicação entre Abas (BroadcastChannel)
+        if (broadcastChannel) {
+            broadcastChannel.onmessage = (event) => {
+                const data = event.data;
+                if (!currentUser) return;
+
+                if (data.type === 'USER_ONLINE' && data.user.username !== currentUser.username) {
+                    const friends = getFriends();
+                    if (!friends.some(f => f.username === data.user.username)) {
+                        friends.unshift({
+                            id: 'tab-' + data.user.username,
+                            username: data.user.username,
+                            avatar: data.user.avatar,
+                            status: 'online',
+                            activity: 'Conectado em outra aba!',
+                            isBot: false
+                        });
+                        saveFriends(friends);
+                        renderFriendsAndDMs();
+                        showToast(`${data.user.username} entrou online em outra aba!`, 'info');
+                    }
+                } else if (data.type === 'CHAT_MESSAGE' && data.fromUser.username !== currentUser.username) {
+                    const senderId = 'tab-' + data.fromUser.username;
+                    appendMessageToChat(senderId, {
+                        senderId: senderId,
+                        senderName: data.fromUser.username,
+                        senderAvatar: data.fromUser.avatar,
+                        text: data.text,
+                        timestamp: new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })
+                    });
+                    showToast(`Nova mensagem de ${data.fromUser.username}`, 'info');
+                }
+            };
+        }
+
+        function announcePresence() {
+            if (broadcastChannel && currentUser) {
+                broadcastChannel.postMessage({ type: 'USER_ONLINE', user: currentUser });
+            }
+        }
+
+        /**
+         * =====================================================================
+         * 4. SISTEMA DE CHAMADA DE VOZ & TRANSMISSÃO DE TELA (COM FALLBACK)
+         * Nunca rejeita a chamada se o usuário não tiver microfone!
+         * =====================================================================
+         */
+        let inCall = false;
+        let isMuted = false;
+        let isDeafened = false;
+        let hasMicrophone = false;
+        let localAudioStream = null;
+        let screenStream = null;
+        let isSharingScreen = false;
+        let simulatedScreenInterval = null;
+        let callPartner = null;
+        let audioContext = null;
+        let speakingInterval = null;
+
+        function openChatAndCall(friendId) {
+            openChatWithFriend(friendId);
+            startVoiceCall();
+        }
+
+        function joinGeneralVoiceLobby() {
+            callPartner = {
+                id: 'lobby-3d',
+                username: 'Lobby Público 3D',
+                avatar: 'https://api.dicebear.com/7.x/bottts/svg?seed=NexusLobby&backgroundColor=23a559'
+            };
+            startVoiceCall(true);
+        }
+
+        async function startVoiceCall(isLobby = false) {
+            if (!isLobby && activeFriendId) {
+                callPartner = getFriends().find(f => f.id === activeFriendId);
+            }
+            if (!callPartner) {
+                callPartner = getFriends()[0] || defaultBots[0];
+            }
+
+            inCall = true;
+            document.getElementById('voice-call-stage').classList.remove('hidden');
+            document.getElementById('voice-status-bar').classList.remove('hidden');
+            document.getElementById('voice-channel-name').textContent = `Call com ${callPartner.username}`;
+
+            // Tentar capturar o microfone SEM BLOQUEAR caso falhe ou não exista
+            hasMicrophone = false;
+            try {
+                if (navigator.mediaDevices && navigator.mediaDevices.getUserMedia) {
+                    localAudioStream = await navigator.mediaDevices.getUserMedia({ audio: true, video: false });
+                    hasMicrophone = true;
+                    isMuted = false;
+                    document.getElementById('mic-warning-banner').classList.add('hidden');
+                    setupAudioLevelDetector(localAudioStream);
+                    showToast('Chamada conectada com microfone ativo!', 'success');
+                } else {
+                    throw new Error('API de mídia indisponível');
+                }
+            } catch (err) {
+                // FALLBACK INTELIGENTE: Entra na chamada mesmo sem microfone!
+                console.warn('Microfone não encontrado ou permissão negada. Entrando em Modo Ouvinte:', err);
+                hasMicrophone = false;
+                isMuted = true;
+                document.getElementById('mic-warning-banner').classList.remove('hidden');
+                showToast('Conectado à chamada em Modo Ouvinte (sem microfone).', 'warning');
+            }
+
+            updateAudioButtonsUI();
+            renderCallParticipants();
+            playConnectionTone();
+
+            // Simular o amigo falando após 1.5s
+            setTimeout(() => {
+                if (inCall) simulateFriendSpeaking();
+            }, 1500);
+        }
+
+        function startCallWithScreenShare() {
+            startVoiceCall().then(() => {
+                toggleScreenShare();
+            });
+        }
+
+        function leaveCall() {
+            inCall = false;
+            if (localAudioStream) {
+                localAudioStream.getTracks().forEach(t => t.stop());
+                localAudioStream = null;
+            }
+            stopScreenShare();
+            if (speakingInterval) clearInterval(speakingInterval);
+
+            document.getElementById('voice-call-stage').classList.add('hidden');
+            document.getElementById('voice-status-bar').classList.add('hidden');
+            showToast('Chamada encerrada.', 'info');
+        }
+
+        function toggleMute() {
+            if (!hasMicrophone) {
+                // Mesmo sem microfone físico, permite alternar estado visualmente ou avisa
+                isMuted = !isMuted;
+                updateAudioButtonsUI();
+                renderCallParticipants();
+                if (!isMuted) {
+                    showToast('Nenhum microfone físico detectado (Modo Simulação).', 'warning');
+                }
+                return;
+            }
+
+            isMuted = !isMuted;
+            if (localAudioStream) {
+                localAudioStream.getAudioTracks().forEach(track => {
+                    track.enabled = !isMuted;
+                });
+            }
+            updateAudioButtonsUI();
+            renderCallParticipants();
+        }
+
+        function toggleDeafen() {
+            isDeafened = !isDeafened;
+            if (isDeafened) isMuted = true;
+            updateAudioButtonsUI();
+            renderCallParticipants();
+        }
+
+        function updateAudioButtonsUI() {
+            const micBtn = document.getElementById('btn-mic');
+            const callMicBtn = document.getElementById('call-ctrl-mic');
+            const deafBtn = document.getElementById('btn-deafen');
+
+            if (isMuted) {
+                micBtn.innerHTML = '<i class="fa-solid fa-microphone-slash text-discord-red text-sm"></i>';
+                callMicBtn.innerHTML = '<i class="fa-solid fa-microphone-slash text-discord-red"></i>';
+                callMicBtn.classList.add('bg-discord-red/20');
+            } else {
+                micBtn.innerHTML = '<i class="fa-solid fa-microphone text-sm"></i>';
+                callMicBtn.innerHTML = '<i class="fa-solid fa-microphone"></i>';
+                callMicBtn.classList.remove('bg-discord-red/20');
+            }
+
+            if (isDeafened) {
+                deafBtn.innerHTML = '<i class="fa-solid fa-volume-xmark text-discord-red text-sm"></i>';
+            } else {
+                deafBtn.innerHTML = '<i class="fa-solid fa-headphones text-sm"></i>';
+            }
+        }
+
+        // Detector real de volume do microfone para animar borda verde
+        function setupAudioLevelDetector(stream) {
+            try {
+                audioContext = new (window.AudioContext || window.webkitAudioContext)();
+                const source = audioContext.createMediaStreamSource(stream);
+                const analyser = audioContext.createAnalyser();
+                analyser.fftSize = 256;
+                source.connect(analyser);
+                const dataArray = new Uint8Array(analyser.frequencyBinCount);
+
+                if (speakingInterval) clearInterval(speakingInterval);
+                speakingInterval = setInterval(() => {
+                    if (!inCall || isMuted) {
+                        setParticipantSpeaking('me', false);
+                        return;
+                    }
+                    analyser.getByteFrequencyData(dataArray);
+                    const avg = dataArray.reduce((a, b) => a + b, 0) / dataArray.length;
+                    setParticipantSpeaking('me', avg > 18);
+                }, 120);
+            } catch (e) {
+                console.warn('AudioContext não suportado:', e);
+            }
+        }
+
+        function setParticipantSpeaking(who, isSpeaking) {
+            const card = document.getElementById(`participant-card-${who}`);
+            if (!card) return;
+            if (isSpeaking) {
+                card.classList.add('speaking-ring');
+            } else {
+                card.classList.remove('speaking-ring');
+            }
+        }
+
+        function simulateFriendSpeaking() {
+            if (!inCall) return;
+            setParticipantSpeaking('partner', true);
+            setTimeout(() => setParticipantSpeaking('partner', false), 2200);
+        }
+
+        // =====================================================================
+        // TRANSMISSÃO DE TELA REAL (getDisplayMedia) + FALLBACK DEMONSTRATIVO
+        // =====================================================================
+        async function toggleScreenShare() {
+            if (!inCall) {
+                await startVoiceCall();
+            }
+
+            if (isSharingScreen) {
+                stopScreenShare();
+                return;
+            }
+
+            const screenContainer = document.getElementById('screen-share-container');
+            const videoEl = document.getElementById('screen-video');
+            const simCanvas = document.getElementById('simulated-screen-canvas');
+
+            try {
+                if (navigator.mediaDevices && navigator.mediaDevices.getDisplayMedia) {
+                    screenStream = await navigator.mediaDevices.getDisplayMedia({
+                        video: { cursor: 'always' },
+                        audio: true
+                    });
+
+                    videoEl.srcObject = screenStream;
+                    videoEl.classList.remove('hidden');
+                    simCanvas.classList.add('hidden');
+                    screenContainer.classList.remove('hidden');
+
+                    isSharingScreen = true;
+                    updateScreenShareButtons(true);
+                    showToast('Você está transmitindo sua tela ao vivo!', 'success');
+
+                    // Detectar quando o usuário clica em "Parar compartilhamento" na barra do navegador
+                    screenStream.getVideoTracks()[0].onended = () => {
+                        stopScreenShare();
+                    };
+                } else {
+                    throw new Error('getDisplayMedia indisponível');
+                }
+            } catch (err) {
+                // Fallback visual caso o navegador/sandbox bloqueie a janela nativa de captura
+                console.warn('Captura de tela nativa bloqueada/cancelada, ativando transmissão demonstrativa:', err);
+                startSimulatedScreenShare();
+            }
+        }
+
+        function startSimulatedScreenShare() {
+            const screenContainer = document.getElementById('screen-share-container');
+            const videoEl = document.getElementById('screen-video');
+            const simCanvas = document.getElementById('simulated-screen-canvas');
+
+            videoEl.classList.add('hidden');
+            simCanvas.classList.remove('hidden');
+            screenContainer.classList.remove('hidden');
+
+            simCanvas.width = 800;
+            simCanvas.height = 450;
+            const ctx = simCanvas.getContext('2d');
+            let frame = 0;
+
+            simulatedScreenInterval = setInterval(() => {
+                frame++;
+                ctx.fillStyle = '#111214';
+                ctx.fillRect(0, 0, simCanvas.width, simCanvas.height);
+
+                // Grade Cyber 3D
+                ctx.strokeStyle = 'rgba(88, 101, 242, 0.25)';
+                ctx.lineWidth = 1;
+                for (let x = 0; x < simCanvas.width; x += 40) {
+                    ctx.beginPath();
+                    ctx.moveTo(x, 0);
+                    ctx.lineTo(x, simCanvas.height);
+                    ctx.stroke();
+                }
+                for (let y = 0; y < simCanvas.height; y += 40) {
+                    ctx.beginPath();
+                    ctx.moveTo(0, y);
+                    ctx.lineTo(simCanvas.width, y);
+                    ctx.stroke();
+                }
+
+                // Ondas de áudio / gameplay simulado
+                ctx.fillStyle = '#5865f2';
+                const pulse = Math.sin(frame * 0.08) * 18;
+                ctx.beginPath();
+                ctx.arc(400, 210, 65 + pulse, 0, Math.PI * 2);
+                ctx.fill();
+
+                ctx.fillStyle = '#ffffff';
+                ctx.font = 'bold 22px Inter, sans-serif';
+                ctx.textAlign = 'center';
+                ctx.fillText(`TRANSMISSÃO DE TELA — ${currentUser.username.toUpperCase()}`, 400, 325);
+                ctx.fillStyle = '#949ba4';
+                ctx.font = '14px Inter, sans-serif';
+                ctx.fillText('Modo Preview Ativo (Permita captura no navegador para transmitir sua tela real)', 400, 355);
+            }, 33);
+
+            isSharingScreen = true;
+            updateScreenShareButtons(true);
+            showToast('Transmissão de tela iniciada (Modo Preview)!', 'info');
+        }
+
+        function stopScreenShare() {
+            if (screenStream) {
+                screenStream.getTracks().forEach(t => t.stop());
+                screenStream = null;
+            }
+            if (simulatedScreenInterval) {
+                clearInterval(simulatedScreenInterval);
+                simulatedScreenInterval = null;
+            }
+            document.getElementById('screen-share-container').classList.add('hidden');
+            isSharingScreen = false;
+            updateScreenShareButtons(false);
+        }
+
+        function updateScreenShareButtons(active) {
+            const btn = document.getElementById('call-ctrl-screen');
+            const label = document.getElementById('call-screen-text');
+            if (active) {
+                btn.classList.remove('bg-[#2b2d31]');
+                btn.classList.add('bg-discord-green');
+                label.textContent = 'Parar Transmissão';
+            } else {
+                btn.classList.add('bg-[#2b2d31]');
+                btn.classList.remove('bg-discord-green');
+                label.textContent = 'Transmitir Tela';
+            }
+        }
+
+        function toggleFullscreenScreen() {
+            const el = document.getElementById('screen-share-container');
+            if (!document.fullscreenElement) {
+                el.requestFullscreen().catch(() => {});
+            } else {
+                document.exitFullscreen().catch(() => {});
+            }
+        }
+
+        function renderCallParticipants() {
+            if (!currentUser || !callPartner) return;
+            const grid = document.getElementById('call-participants-grid');
+
+            grid.innerHTML = `
+                <!-- Card do Usuário Atual -->
+                <div id="participant-card-me" class="voice-card-3d relative w-48 sm:w-56 h-36 sm:h-40 bg-[#2b2d31] rounded-xl border-2 border-white/10 flex flex-col items-center justify-center p-4 shadow-xl">
+                    <div class="relative">
+                        <img src="${currentUser.avatar}" class="w-16 h-16 rounded-full object-cover shadow-lg border-2 border-discord-blurple">
+                        ${isMuted ? '<span class="absolute -bottom-1 -right-1 w-6 h-6 rounded-full bg-discord-red text-white flex items-center justify-center text-xs shadow"><i class="fa-solid fa-microphone-slash"></i></span>' : ''}
+                    </div>
+                    <div class="mt-2.5 px-2.5 py-0.5 rounded bg-black/50 text-xs font-bold text-white truncate max-w-full">
+                        ${currentUser.username} (Você)
+                    </div>
+                    ${!hasMicrophone ? '<span class="text-[10px] text-discord-yellow mt-1">Modo Ouvinte</span>' : ''}
+                </div>
+
+                <!-- Card do Amigo na Chamada -->
+                <div id="participant-card-partner" class="voice-card-3d relative w-48 sm:w-56 h-36 sm:h-40 bg-[#2b2d31] rounded-xl border-2 border-white/10 flex flex-col items-center justify-center p-4 shadow-xl">
+                    <img src="${callPartner.avatar}" class="w-16 h-16 rounded-full object-cover shadow-lg border-2 border-discord-green">
+                    <div class="mt-2.5 px-2.5 py-0.5 rounded bg-black/50 text-xs font-bold text-white truncate max-w-full">
+                        ${callPartner.username}
+                    </div>
+                    <span class="text-[10px] text-discord-green mt-1">Conectado</span>
+                </div>
+            `;
+        }
+
+        // Efeito sonoro sutil estilo Discord ao entrar na chamada (Web Audio API)
+        function playConnectionTone() {
+            try {
+                const ctx = new (window.AudioContext || window.webkitAudioContext)();
+                const osc = ctx.createOscillator();
+                const gain = ctx.createGain();
+                osc.type = 'sine';
+                osc.frequency.setValueAtTime(523.25, ctx.currentTime); // C5
+                osc.frequency.exponentialRampToValueAtTime(783.99, ctx.currentTime + 0.14); // G5
+                gain.gain.setValueAtTime(0.08, ctx.currentTime);
+                gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.25);
+                osc.connect(gain);
+                gain.connect(ctx.destination);
+                osc.start();
+                osc.stop(ctx.currentTime + 0.25);
+            } catch (e) {}
+        }
+
+        function toggleMobileSidebar() {
+            const sidebar = document.getElementById('dm-sidebar');
+            sidebar.classList.toggle('hidden');
+            sidebar.classList.toggle('fixed');
+            sidebar.classList.toggle('inset-y-0');
+            sidebar.classList.toggle('left-[72px]');
+            sidebar.classList.toggle('z-30');
+        }
+
+        /**
+         * =====================================================================
+         * 5. INICIALIZAÇÃO AO CARREGAR A PÁGINA
+         * =====================================================================
+         */
+        window.onload = function() {
+            initThreeJS();
+            animate3D();
+
+            // Verificar se já existe usuário logado salvo no localStorage
+            const savedUser = localStorage.getItem(STORAGE_KEY_USER);
+            if (savedUser) {
+                try {
+                    completeLogin(JSON.parse(savedUser));
+                } catch (e) {
+                    localStorage.removeItem(STORAGE_KEY_USER);
+                }
+            }
+        };
+    </script>
 </body>
 </html>
