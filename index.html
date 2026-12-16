@@ -1,9 +1,9 @@
 <!DOCTYPE html>
-<html lang="pt-BR">
+<html lang="en">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Transmissão de Tela Multiplayer (Host P2P)</title>
+  <title>Multiplayer Screen Share (Host P2P)</title>
   <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
   <style>
     * { box-sizing: border-box; }
@@ -36,37 +36,37 @@
 <div class="container">
   <!-- LOBBY -->
   <div id="lobby" class="card">
-    <h2 style="margin-top: 0;">Sala de Transmissão Multiplayer</h2>
+    <h2 style="margin-top: 0;">Multiplayer Screen Share Room</h2>
     <div style="margin-bottom: 16px;">
-      <label style="display:block; margin-bottom: 6px; font-size: 14px; color: #a8a8b3;">Seu Apelido:</label>
-      <input type="text" id="username" placeholder="Digite seu nome" value="Jogador" maxlength="20" />
+      <label style="display:block; margin-bottom: 6px; font-size: 14px; color: #a8a8b3;">Your Nickname:</label>
+      <input type="text" id="username" placeholder="Enter your name" value="Player" maxlength="20" />
     </div>
 
     <div style="display: flex; gap: 12px; flex-wrap: wrap; align-items: center;">
-      <button id="createBtn">Criar Sala (Ser Host)</button>
-      <span style="color: #a8a8b3;">ou</span>
-      <input type="text" id="joinCodeInput" placeholder="Cole o código da sala" style="text-transform: uppercase;" />
-      <button id="joinBtn">Entrar na Sala</button>
+      <button id="createBtn">Create Room (Host)</button>
+      <span style="color: #a8a8b3;">or</span>
+      <input type="text" id="joinCodeInput" placeholder="Paste room code" style="text-transform: uppercase;" />
+      <button id="joinBtn">Join Room</button>
     </div>
     <p id="status" style="color: #ff6b6b; margin-top: 14px; min-height: 20px;"></p>
   </div>
 
-  <!-- SALA -->
+  <!-- ROOM -->
   <div id="room" class="hidden">
     <div class="card" style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px;">
       <div>
-        Código: <span id="roomCodeDisplay" class="code-badge">---</span>
+        Code: <span id="roomCodeDisplay" class="code-badge">---</span>
         <span id="roleDisplay" class="badge-role">---</span>
-        <span id="usersCount" class="badge-role">1 na sala</span>
+        <span id="usersCount" class="badge-role">1 in room</span>
       </div>
       <div id="hostControls" class="hidden">
-        <button id="shareScreenBtn">Transmitir Tela Inteira</button>
-        <button id="stopScreenBtn" class="danger hidden">Parar Transmissão</button>
+        <button id="shareScreenBtn">Share Full Screen</button>
+        <button id="stopScreenBtn" class="danger hidden">Stop Sharing</button>
       </div>
     </div>
 
     <div class="room-layout">
-      <!-- VÍDEO -->
+      <!-- VIDEO -->
       <div class="card" style="padding: 12px; display: flex; align-items: center; justify-content: center;">
         <video id="screenVideo" autoplay playsinline controls></video>
       </div>
@@ -75,8 +75,8 @@
       <div class="card chat-box">
         <div id="messages" class="messages"></div>
         <div class="chat-input">
-          <input type="text" id="chatInput" placeholder="Mensagem..." />
-          <button id="sendBtn">Enviar</button>
+          <input type="text" id="chatInput" placeholder="Message..." />
+          <button id="sendBtn">Send</button>
         </div>
       </div>
     </div>
@@ -113,12 +113,12 @@
   const stopScreenBtn = document.getElementById("stopScreenBtn");
 
   function getUsername() {
-    return document.getElementById("username").value.trim() || "Anônimo";
+    return document.getElementById("username").value.trim() || "Anonymous";
   }
 
   function generateRoomCode() {
     const chars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
-    let code = "SALA-";
+    let code = "ROOM-";
     for (let i = 0; i < 5; i++) {
       code += chars.charAt(Math.floor(Math.random() * chars.length));
     }
@@ -142,7 +142,7 @@
 
   function updateHostUserCount() {
     const total = guestConnections.filter(c => c.open).length + 1;
-    usersCountEl.textContent = `${total} na sala`;
+    usersCountEl.textContent = `${total} in room`;
     broadcastData({ type: "count", total });
   }
 
@@ -154,16 +154,16 @@
     });
   }
 
-  // ==================== CRIAR SALA (HOST) ====================
+  // ==================== CREATE ROOM (HOST) ====================
   document.getElementById("createBtn").addEventListener("click", () => {
     if (typeof Peer === "undefined") {
-      statusEl.textContent = "Erro: Biblioteca PeerJS não carregou. Verifique sua internet.";
+      statusEl.textContent = "Error: PeerJS library failed to load. Check your internet connection.";
       return;
     }
 
     isHost = true;
     statusEl.style.color = "#a8a8b3";
-    statusEl.textContent = "Conectando ao servidor e criando sala...";
+    statusEl.textContent = "Connecting to server and creating room...";
     document.getElementById("createBtn").disabled = true;
 
     const code = generateRoomCode();
@@ -174,8 +174,8 @@
       roomEl.classList.remove("hidden");
       hostControls.classList.remove("hidden");
       roomCodeDisplay.textContent = id;
-      roleDisplay.textContent = "Host (Dono da Sala)";
-      addMessage("", `Sala criada! Compartilhe o código ${id} com seus amigos.`, true);
+      roleDisplay.textContent = "Host (Room Owner)";
+      addMessage("", `Room created! Share the code ${id} with your friends.`, true);
     });
 
     peer.on("connection", (conn) => {
@@ -191,7 +191,7 @@
 
       conn.on("data", (data) => {
         if (data.type === "join") {
-          const msg = `${data.name} entrou na sala.`;
+          const msg = `${data.name} joined the room.`;
           addMessage("", msg, true);
           broadcastData({ type: "sys", text: msg });
           updateHostUserCount();
@@ -203,7 +203,7 @@
 
       conn.on("close", () => {
         guestConnections = guestConnections.filter(c => c.peer !== conn.peer);
-        const msg = "Um participante saiu da sala.";
+        const msg = "A participant left the room.";
         addMessage("", msg, true);
         broadcastData({ type: "sys", text: msg });
         updateHostUserCount();
@@ -213,21 +213,21 @@
     peer.on("error", (err) => {
       document.getElementById("createBtn").disabled = false;
       statusEl.style.color = "#ff6b6b";
-      statusEl.textContent = "Erro ao criar sala (" + err.type + "). Tente novamente.";
+      statusEl.textContent = "Error creating room (" + err.type + "). Please try again.";
     });
   });
 
-  // ==================== ENTRAR NA SALA (CONVIDADO) ====================
+  // ==================== JOIN ROOM (GUEST) ====================
   document.getElementById("joinBtn").addEventListener("click", () => {
     const targetCode = document.getElementById("joinCodeInput").value.trim().toUpperCase();
     if (!targetCode) {
-      statusEl.textContent = "Digite o código da sala primeiro!";
+      statusEl.textContent = "Please enter the room code first!";
       return;
     }
 
     isHost = false;
     statusEl.style.color = "#a8a8b3";
-    statusEl.textContent = "Procurando sala " + targetCode + "...";
+    statusEl.textContent = "Searching for room " + targetCode + "...";
     document.getElementById("joinBtn").disabled = true;
 
     peer = new Peer(PEER_CONFIG);
@@ -239,7 +239,7 @@
         if (!hostConn.open) {
           document.getElementById("joinBtn").disabled = false;
           statusEl.style.color = "#ff6b6b";
-          statusEl.textContent = "Sala não encontrada ou Host offline. Confira o código.";
+          statusEl.textContent = "Room not found or Host is offline. Check the code.";
         }
       }, 8000);
 
@@ -248,8 +248,8 @@
         lobbyEl.classList.add("hidden");
         roomEl.classList.remove("hidden");
         roomCodeDisplay.textContent = targetCode;
-        roleDisplay.textContent = "Espectador";
-        addMessage("", "Conectado à sala do Host!", true);
+        roleDisplay.textContent = "Viewer";
+        addMessage("", "Connected to the Host's room!", true);
         hostConn.send({ type: "join", name: getUsername() });
       });
 
@@ -259,15 +259,15 @@
         } else if (data.type === "sys") {
           addMessage("", data.text, true);
         } else if (data.type === "count") {
-          usersCountEl.textContent = `${data.total} na sala`;
+          usersCountEl.textContent = `${data.total} in room`;
         } else if (data.type === "stream-stopped") {
           screenVideo.srcObject = null;
-          addMessage("", "O Host encerrou a transmissão de tela.", true);
+          addMessage("", "The Host stopped screen sharing.", true);
         }
       });
 
       hostConn.on("close", () => {
-        addMessage("", "O Host fechou a sala.", true);
+        addMessage("", "The Host closed the room.", true);
         screenVideo.srcObject = null;
       });
     });
@@ -276,14 +276,14 @@
       call.answer();
       call.on("stream", (stream) => {
         screenVideo.srcObject = stream;
-        addMessage("", "Recebendo transmissão de tela do Host!", true);
+        addMessage("", "Receiving screen share from Host!", true);
       });
     });
 
     peer.on("error", (err) => {
       document.getElementById("joinBtn").disabled = false;
       statusEl.style.color = "#ff6b6b";
-      statusEl.textContent = "Erro ao conectar (" + err.type + "). Verifique o código.";
+      statusEl.textContent = "Connection error (" + err.type + "). Check the code.";
     });
   });
 
@@ -311,7 +311,7 @@
     if (e.key === "Enter") sendChat();
   });
 
-  // ==================== TRANSMISSÃO DE TELA (APENAS HOST) ====================
+  // ==================== SCREEN SHARE (HOST ONLY) ====================
   shareScreenBtn.addEventListener("click", async () => {
     try {
       localStream = await navigator.mediaDevices.getDisplayMedia({
@@ -331,11 +331,11 @@
 
       shareScreenBtn.classList.add("hidden");
       stopScreenBtn.classList.remove("hidden");
-      addMessage("", "Você iniciou a transmissão de tela.", true);
+      addMessage("", "You started screen sharing.", true);
 
       localStream.getVideoTracks()[0].addEventListener("ended", stopScreen);
     } catch (err) {
-      console.error("Captura cancelada ou bloqueada:", err);
+      console.error("Screen capture canceled or blocked:", err);
     }
   });
 
@@ -353,7 +353,7 @@
     stopScreenBtn.classList.add("hidden");
 
     broadcastData({ type: "stream-stopped" });
-    addMessage("", "Transmissão encerrada.", true);
+    addMessage("", "Screen sharing ended.", true);
   }
 
   stopScreenBtn.addEventListener("click", stopScreen);
