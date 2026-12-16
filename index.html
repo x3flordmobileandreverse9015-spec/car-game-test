@@ -8,6 +8,8 @@
     <script src="https://cdn.tailwindcss.com"></script>
     <!-- Three.js -->
     <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <!-- PeerJS (Conexão P2P WebRTC Real para GitHub Pages sem backend) -->
+    <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
     <!-- FontAwesome Icons -->
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
     <!-- Google Fonts: Inter -->
@@ -257,8 +259,8 @@
             <!-- Servidores / Salas 3D -->
             <div class="relative group flex items-center justify-center w-full">
                 <div id="nav-indicator-hub" class="absolute left-0 w-1 h-0 group-hover:h-5 bg-white rounded-r-full transition-all"></div>
-                <button onclick="joinGeneralVoiceLobby()" class="w-12 h-12 rounded-[24px] hover:rounded-[16px] bg-[#313338] hover:bg-discord-green text-discord-green hover:text-white flex items-center justify-center text-lg transition-all shadow" title="Lobby de Voz 3D Público">
-                    <i class="fa-solid fa-cube"></i>
+                <button onclick="copyInviteLink()" class="w-12 h-12 rounded-[24px] hover:rounded-[16px] bg-[#313338] hover:bg-discord-green text-discord-green hover:text-white flex items-center justify-center text-lg transition-all shadow" title="Copiar Link de Convite para Amigos Reais">
+                    <i class="fa-solid fa-user-plus"></i>
                 </button>
             </div>
 
@@ -369,8 +371,12 @@
                             <i class="fa-solid fa-user-group text-discord-muted"></i>
                             <span>Amigos</span>
                         </div>
-                        <button onclick="switchFriendsTab('online')" id="tab-online" class="px-2 py-1 rounded text-xs sm:text-sm font-medium bg-discord-active text-white transition">Disponível</button>
+                        <button onclick="switchFriendsTab('online')" id="tab-online" class="px-2 py-1 rounded text-xs sm:text-sm font-medium bg-discord-active text-white transition">Online</button>
                         <button onclick="switchFriendsTab('all')" id="tab-all" class="px-2 py-1 rounded text-xs sm:text-sm font-medium text-discord-muted hover:bg-discord-hover hover:text-discord-text transition">Todos</button>
+                        <button onclick="switchFriendsTab('pending')" id="tab-pending" class="px-2 py-1 rounded text-xs sm:text-sm font-medium text-discord-muted hover:bg-discord-hover hover:text-discord-text transition flex items-center gap-1.5">
+                            <span>Pendentes</span>
+                            <span id="pending-badge" class="hidden bg-discord-red text-white text-[10px] font-bold px-1.5 py-0.2 rounded-full">0</span>
+                        </button>
                         <button onclick="switchFriendsTab('add')" id="tab-add" class="px-2.5 py-1 rounded text-xs sm:text-sm font-semibold bg-discord-green text-white hover:bg-emerald-600 transition">Adicionar Amigo</button>
                     </div>
 
@@ -413,11 +419,9 @@
                 <!-- Container Principal da Call (Video/Tela + Cards 3D dos Participantes) -->
                 <div class="flex flex-col lg:flex-row gap-4 items-center justify-center max-h-[55vh]">
                     
-                    <!-- Player de Transmissão de Tela (Aparece quando alguém transmite) -->
+                    <!-- Player de Transmissão de Tela Real (Aparece quando você ou o amigo transmite) -->
                     <div id="screen-share-container" class="hidden relative w-full lg:w-2/3 bg-black rounded-xl overflow-hidden border-2 border-discord-blurple shadow-2xl aspect-video flex items-center justify-center">
-                        <video id="screen-video" autoplay playsinline muted class="w-full h-full object-contain bg-black"></video>
-                        <!-- Canvas Fallback caso o navegador/iframe bloqueie getDisplayMedia -->
-                        <canvas id="simulated-screen-canvas" class="hidden w-full h-full object-contain"></canvas>
+                        <video id="screen-video" autoplay playsinline class="w-full h-full object-contain bg-black"></video>
 
                         <div class="absolute top-3 left-3 flex items-center gap-2 bg-black/75 backdrop-blur-md px-2.5 py-1 rounded-md border border-white/10">
                             <span class="bg-discord-red text-white text-[10px] font-extrabold px-1.5 py-0.5 rounded uppercase live-badge">AO VIVO</span>
@@ -439,13 +443,9 @@
                     <button id="call-ctrl-mic" onclick="toggleMute()" class="w-11 h-11 rounded-full bg-[#2b2d31] hover:bg-[#383a40] text-white flex items-center justify-center transition shadow-md" title="Mutar / Desmutar">
                         <i class="fa-solid fa-microphone"></i>
                     </button>
-                    <button id="call-ctrl-screen" onclick="toggleScreenShare()" class="px-4 h-11 rounded-full bg-[#2b2d31] hover:bg-discord-blurple text-white text-xs font-semibold flex items-center gap-2 transition shadow-md" title="Compartilhar Tela">
+                    <button id="call-ctrl-screen" onclick="toggleScreenShare()" class="px-4 h-11 rounded-full bg-[#2b2d31] hover:bg-discord-blurple text-white text-xs font-semibold flex items-center gap-2 transition shadow-md" title="Compartilhar Tela Real">
                         <i class="fa-solid fa-desktop"></i>
                         <span id="call-screen-text">Transmitir Tela</span>
-                    </button>
-                    <button onclick="simulateFriendSpeaking()" class="px-3 h-11 rounded-full bg-[#2b2d31] hover:bg-[#383a40] text-discord-muted hover:text-white text-xs flex items-center gap-1.5 transition" title="Testar Áudio do Amigo">
-                        <i class="fa-solid fa-volume-high"></i>
-                        <span class="hidden sm:inline">Testar Voz</span>
                     </button>
                     <button onclick="leaveCall()" class="w-12 h-11 rounded-full bg-discord-red hover:bg-red-600 text-white flex items-center justify-center transition shadow-lg shadow-discord-red/30" title="Encerrar Chamada">
                         <i class="fa-solid fa-phone-slash"></i>
@@ -453,38 +453,73 @@
                 </div>
             </section>
 
+            <!-- Áudio Remoto WebRTC Invisível -->
+            <audio id="remote-audio" autoplay></audio>
+
             <!-- ========================================== -->
-            <!-- VIEW A: PAINEL DE AMIGOS                   -->
+            <!-- VIEW A: PAINEL DE AMIGOS (100% REAIS P2P)  -->
             <!-- ========================================== -->
             <div id="view-friends" class="flex-1 flex flex-col p-5 overflow-y-auto">
-                <!-- Aba: Adicionar Amigo -->
-                <div id="friends-add-section" class="hidden max-w-2xl">
-                    <h2 class="text-base font-bold text-white uppercase tracking-wide">Adicionar Amigo</h2>
-                    <p class="text-xs text-discord-muted mt-1 mb-4">Você pode adicionar amigos com o nome de usuário deles no NexusCord 3D. (Ou abra outra aba do navegador para conversar entre si!)</p>
+                <!-- Aba: Adicionar Amigo Humano via Código P2P -->
+                <div id="friends-add-section" class="hidden max-w-2xl space-y-6">
+                    <div>
+                        <h2 class="text-base font-bold text-white uppercase tracking-wide">Adicionar Amigo Real</h2>
+                        <p class="text-xs text-discord-muted mt-1">Conecte-se diretamente pela internet (P2P WebRTC) com qualquer pessoa usando o Código de Amigo dela.</p>
+                    </div>
 
-                    <form onsubmit="handleAddFriend(event)" class="flex items-center bg-[#1e1f22] rounded-lg px-4 py-2.5 border border-black/40 focus-within:border-discord-blurple transition">
-                        <input type="text" id="add-friend-input" placeholder="Digite um nome de usuário (ex: CyberNinja#1337)" class="flex-1 bg-transparent text-sm text-white focus:outline-none">
-                        <button type="submit" class="bg-discord-blurple hover:bg-discord-blurpleHover text-white text-xs font-semibold px-4 py-2 rounded transition ml-2 cursor-pointer">
-                            Enviar Pedido de Amizade
-                        </button>
-                    </form>
-
-                    <!-- Sugestões Rápidas -->
-                    <div class="mt-6">
-                        <h3 class="text-xs font-bold uppercase text-discord-muted mb-3">Sugestões da Comunidade 3D</h3>
-                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3" id="suggested-friends-list">
-                            <!-- Preenchido via JS -->
+                    <!-- Card com o Seu Próprio Código de Amigo -->
+                    <div class="bg-[#2b2d31] border border-discord-blurple/40 rounded-xl p-4 shadow-lg">
+                        <div class="flex items-center justify-between mb-2">
+                            <span class="text-xs font-bold uppercase text-discord-blurple tracking-wider">Seu Código de Amigo (Compartilhe com amigos)</span>
+                            <span id="p2p-connection-badge" class="text-[11px] font-semibold text-discord-yellow flex items-center gap-1.5">
+                                <span class="w-2 h-2 rounded-full bg-discord-yellow animate-ping"></span>
+                                Conectando à rede P2P...
+                            </span>
                         </div>
+                        <div class="flex flex-col sm:flex-row gap-2">
+                            <input type="text" id="my-friend-code-display" readonly value="Gerando código..." class="flex-1 bg-[#1e1f22] text-white font-mono text-xs sm:text-sm px-3.5 py-2.5 rounded-lg border border-white/10 select-all focus:outline-none">
+                            <div class="flex gap-2">
+                                <button type="button" onclick="copyMyFriendCode()" class="flex-1 sm:flex-none bg-discord-blurple hover:bg-discord-blurpleHover text-white text-xs font-semibold px-3.5 py-2.5 rounded-lg transition flex items-center justify-center gap-1.5 cursor-pointer">
+                                    <i class="fa-regular fa-copy"></i>
+                                    <span>Copiar ID</span>
+                                </button>
+                                <button type="button" onclick="copyInviteLink()" class="flex-1 sm:flex-none bg-[#383a40] hover:bg-[#43464d] text-white text-xs font-semibold px-3.5 py-2.5 rounded-lg transition flex items-center justify-center gap-1.5 cursor-pointer" title="Copia link direto para o amigo abrir no GitHub Pages">
+                                    <i class="fa-solid fa-link"></i>
+                                    <span>Link Convite</span>
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Formulário para Adicionar pelo Código do Amigo -->
+                    <form onsubmit="handleAddFriend(event)" class="space-y-2">
+                        <label class="block text-xs font-bold uppercase text-discord-muted">Cole o Código de Amigo da outra pessoa:</label>
+                        <div class="flex flex-col sm:flex-row items-stretch sm:items-center bg-[#1e1f22] rounded-lg p-2 border border-black/40 focus-within:border-discord-blurple transition gap-2">
+                            <input type="text" id="add-friend-input" placeholder="Ex: nexus-joao-8492" class="flex-1 bg-transparent text-sm font-mono text-white px-2 py-1.5 focus:outline-none">
+                            <button type="submit" class="bg-discord-green hover:bg-emerald-600 text-white text-xs font-semibold px-4 py-2.5 rounded-md transition cursor-pointer">
+                                Enviar Pedido de Amizade
+                            </button>
+                        </div>
+                    </form>
+                </div>
+
+                <!-- Aba: Pedidos Pendentes -->
+                <div id="friends-pending-section" class="hidden flex-1 flex flex-col">
+                    <div class="text-xs font-bold uppercase text-discord-muted tracking-wider mb-3" id="pending-count-label">
+                        Pedidos Pendentes — 0
+                    </div>
+                    <div id="pending-requests-container" class="divide-y divide-white/5">
+                        <!-- Pedidos reais recebidos ou enviados -->
                     </div>
                 </div>
 
-                <!-- Aba: Lista de Amigos (Disponível / Todos) -->
+                <!-- Aba: Lista de Amigos Reais (Online / Todos) -->
                 <div id="friends-list-section" class="flex-1 flex flex-col">
                     <div class="text-xs font-bold uppercase text-discord-muted tracking-wider mb-3" id="friends-count-label">
-                        Disponível — 0
+                        Online — 0
                     </div>
                     <div id="friends-cards-container" class="divide-y divide-white/5">
-                        <!-- Lista de amigos renderizada via JS -->
+                        <!-- Lista de amigos reais renderizada via JS -->
                     </div>
                 </div>
             </div>
@@ -498,7 +533,7 @@
                     <!-- Mensagens renderizadas via JS -->
                 </div>
 
-                <!-- Indicador de Digitando -->
+                <!-- Indicador de Digitando Real (Recebido via P2P) -->
                 <div id="typing-indicator" class="hidden px-4 py-1 text-xs text-discord-muted flex items-center gap-2">
                     <span class="flex gap-1">
                         <span class="w-1.5 h-1.5 bg-discord-text rounded-full animate-bounce"></span>
@@ -511,9 +546,10 @@
                 <!-- Barra de Input de Mensagem -->
                 <div class="px-4 pb-5 pt-2 flex-shrink-0">
                     <form onsubmit="handleSendMessage(event)" class="bg-discord-input rounded-lg px-4 py-2.5 flex items-center gap-3 shadow-inner">
-                        <button type="button" onclick="sendQuickGif()" class="text-discord-muted hover:text-white transition" title="Enviar Imagem/GIF Gamer">
-                            <i class="fa-solid fa-circle-plus text-lg"></i>
-                        </button>
+                        <label class="text-discord-muted hover:text-white transition cursor-pointer" title="Enviar Imagem do Computador/Celular">
+                            <i class="fa-solid fa-image text-lg"></i>
+                            <input type="file" id="chat-image-input" accept="image/*" class="hidden">
+                        </label>
                         <input type="text" id="chat-message-input" autocomplete="off" placeholder="Conversar com @Amigo" class="flex-1 bg-transparent text-sm text-white placeholder-discord-muted focus:outline-none">
                         
                         <!-- Emojis Rápidos -->
@@ -530,6 +566,26 @@
             </div>
 
         </main>
+    </div>
+
+    <!-- ========================================== -->
+    <!-- MODAL: CHAMADA RECEBIDA (P2P REAL)         -->
+    <!-- ========================================== -->
+    <div id="incoming-call-modal" class="hidden fixed inset-0 z-50 bg-black/75 backdrop-blur-md flex items-center justify-center p-4">
+        <div class="bg-[#2b2d31] w-full max-w-sm rounded-2xl border border-discord-green/40 shadow-2xl p-6 text-center animate-bounce">
+            <img id="incoming-caller-avatar" src="" class="w-20 h-20 rounded-full mx-auto object-cover border-4 border-discord-green shadow-lg mb-3">
+            <h3 id="incoming-caller-name" class="text-lg font-bold text-white">Amigo</h3>
+            <p class="text-xs text-discord-green font-semibold uppercase tracking-wider mt-1">Chamada de Voz / Tela Recebida...</p>
+
+            <div class="flex items-center justify-center gap-4 mt-6">
+                <button onclick="rejectIncomingCall()" class="w-14 h-14 rounded-full bg-discord-red hover:bg-red-600 text-white flex items-center justify-center text-xl shadow-lg transition cursor-pointer" title="Recusar">
+                    <i class="fa-solid fa-phone-slash"></i>
+                </button>
+                <button onclick="acceptIncomingCall()" class="w-14 h-14 rounded-full bg-discord-green hover:bg-emerald-600 text-white flex items-center justify-center text-xl shadow-lg transition cursor-pointer" title="Atender">
+                    <i class="fa-solid fa-phone"></i>
+                </button>
+            </div>
+        </div>
     </div>
 
     <!-- ========================================== -->
@@ -723,60 +779,22 @@
          * 2. ESTADO GLOBAL, STORAGE PERSISTENTE E AUTENTICAÇÃO
          * =====================================================================
          */
-        const STORAGE_KEY_USER = 'nexuscord_current_user_v1';
-        const STORAGE_KEY_ACCOUNTS = 'nexuscord_accounts_v1';
-        const STORAGE_KEY_FRIENDS = 'nexuscord_friends_v1';
-        const STORAGE_KEY_CHATS = 'nexuscord_chats_v1';
+        const STORAGE_KEY_USER = 'nexuscord_real_user_v2';
+        const STORAGE_KEY_ACCOUNTS = 'nexuscord_real_accounts_v2';
+        const STORAGE_KEY_FRIENDS = 'nexuscord_real_friends_v2';
+        const STORAGE_KEY_PENDING = 'nexuscord_real_pending_v2';
+        const STORAGE_KEY_CHATS = 'nexuscord_real_chats_v2';
 
         let isRegisterMode = false;
         let currentUser = null;
         let activeFriendId = null;
         let currentFriendsTab = 'online';
 
-        // Canal de comunicação em tempo real entre abas do navegador
-        const broadcastChannel = ('BroadcastChannel' in window) ? new BroadcastChannel('nexuscord_realtime_channel') : null;
-
-        // Amigos Bots Pré-configurados Inteligentes
-        const defaultBots = [
-            {
-                id: 'bot-cyberninja',
-                username: 'CyberNinja#1337',
-                avatar: 'https://api.dicebear.com/7.x/bottts/svg?seed=CyberNinja&backgroundColor=5865f2',
-                status: 'online',
-                activity: 'Jogando Valorant 3D',
-                isBot: true,
-                replies: [
-                    'E aí! Bora puxar uma call e compartilhar a tela? 🎮',
-                    'Esse visual 3D do NexusCord ficou insano demais!',
-                    'Tô online aqui, se quiser testar a transmissão de tela só clicar no ícone do monitor ali em cima!'
-                ]
-            },
-            {
-                id: 'bot-lunagamer',
-                username: 'LunaGamer',
-                avatar: 'https://api.dicebear.com/7.x/avataaars/svg?seed=LunaStar&backgroundColor=eb459e',
-                status: 'online',
-                activity: 'Ouvindo Lo-Fi Synthwave',
-                isBot: true,
-                replies: [
-                    'Oi! Tudo bem por aí? ✨',
-                    'Adorei seu avatar! Quer entrar em ligação?',
-                    'Pode entrar na call mesmo sem microfone, eu falo por nós dois haha 😄'
-                ]
-            },
-            {
-                id: 'bot-alexdev',
-                username: 'AlexDev',
-                avatar: 'https://api.dicebear.com/7.x/bottts/svg?seed=NeonKnight&backgroundColor=23a559',
-                status: 'idle',
-                activity: 'Codando em WebGL',
-                isBot: true,
-                replies: [
-                    'Salve! Precisando de ajuda com código ou quer testar o chat?',
-                    'Dica: você pode abrir outra aba do navegador e conversar em tempo real entre abas!'
-                ]
-            }
-        ];
+        // Instância PeerJS e conexões ativas P2P
+        let peer = null;
+        let activeConnections = {}; // { peerId: DataConnection }
+        let onlinePeers = {};       // { peerId: true }
+        let typingTimeout = null;
 
         // Toast Notification System (Substitui alert())
         function showToast(message, type = 'success') {
@@ -871,10 +889,11 @@
 
             if (isRegisterMode) {
                 if (accounts[key]) {
-                    showToast('Este nome de usuário já existe! Tente fazer login.', 'warning');
+                    showToast('Este nome de usuário já existe neste navegador! Tente fazer login.', 'warning');
                     return;
                 }
-                accounts[key] = { username, password, avatar, status: 'online' };
+                const peerId = generateUniquePeerId(username);
+                accounts[key] = { username, password, avatar, status: 'online', peerId };
                 localStorage.setItem(STORAGE_KEY_ACCOUNTS, JSON.stringify(accounts));
                 completeLogin(accounts[key]);
                 showToast('Conta criada e salva com sucesso!', 'success');
@@ -884,13 +903,15 @@
                         showToast('Senha incorreta! Tente novamente.', 'error');
                         return;
                     }
-                    // Atualiza avatar se o usuário escolheu um novo na tela de login
+                    if (!accounts[key].peerId) {
+                        accounts[key].peerId = generateUniquePeerId(username);
+                    }
                     accounts[key].avatar = avatar;
                     localStorage.setItem(STORAGE_KEY_ACCOUNTS, JSON.stringify(accounts));
                     completeLogin(accounts[key]);
                 } else {
-                    // Cria conta automaticamente no primeiro login para facilitar
-                    accounts[key] = { username, password, avatar, status: 'online' };
+                    const peerId = generateUniquePeerId(username);
+                    accounts[key] = { username, password, avatar, status: 'online', peerId };
                     localStorage.setItem(STORAGE_KEY_ACCOUNTS, JSON.stringify(accounts));
                     completeLogin(accounts[key]);
                     showToast(`Conta "${username}" criada e conectada!`, 'success');
@@ -898,15 +919,23 @@
             }
         });
 
-        // Login Simulado com Google
+        function generateUniquePeerId(username) {
+            const clean = username.toLowerCase().replace(/[^a-z0-9]/g, '').slice(0, 12) || 'player';
+            const rand = Math.floor(1000 + Math.random() * 9000);
+            return `nexus-${clean}-${rand}`;
+        }
+
+        // Login com Google
         function loginWithGoogle() {
-            const randomId = Math.floor(100 + Math.random() * 899);
+            const randomId = Math.floor(1000 + Math.random() * 8999);
+            const username = `GoogleUser_${randomId}`;
             const googleUser = {
-                username: `GooglePlayer_${randomId}`,
+                username: username,
                 password: 'google-oauth-token',
                 avatar: `https://api.dicebear.com/7.x/avataaars/svg?seed=Google${randomId}&backgroundColor=4285f4`,
                 status: 'online',
-                provider: 'google'
+                provider: 'google',
+                peerId: generateUniquePeerId(username)
             };
             let accounts = JSON.parse(localStorage.getItem(STORAGE_KEY_ACCOUNTS) || '{}');
             accounts[googleUser.username.toLowerCase()] = googleUser;
@@ -916,27 +945,40 @@
         }
 
         function completeLogin(userObj) {
+            if (!userObj.peerId) {
+                userObj.peerId = generateUniquePeerId(userObj.username);
+            }
             currentUser = userObj;
             localStorage.setItem(STORAGE_KEY_USER, JSON.stringify(currentUser));
 
-            // Inicializar lista de amigos se vazia
+            // Lista de amigos começa 100% vazia (sem bots/fakes!)
             if (!localStorage.getItem(STORAGE_KEY_FRIENDS)) {
-                localStorage.setItem(STORAGE_KEY_FRIENDS, JSON.stringify(defaultBots));
+                localStorage.setItem(STORAGE_KEY_FRIENDS, JSON.stringify([]));
+            }
+            if (!localStorage.getItem(STORAGE_KEY_PENDING)) {
+                localStorage.setItem(STORAGE_KEY_PENDING, JSON.stringify([]));
             }
 
-            // Atualizar UI do Painel do Usuário
             updateUserPanelUI();
+            document.getElementById('my-friend-code-display').value = currentUser.peerId;
 
             // Alternar telas
             document.getElementById('auth-screen').classList.add('hidden');
             document.getElementById('app-screen').classList.remove('hidden');
 
+            initPeerNetwork();
             renderFriendsAndDMs();
-            announcePresence();
+            updatePendingBadge();
         }
 
         function logoutUser() {
             leaveCall();
+            if (peer) {
+                peer.destroy();
+                peer = null;
+            }
+            activeConnections = {};
+            onlinePeers = {};
             localStorage.removeItem(STORAGE_KEY_USER);
             currentUser = null;
             document.getElementById('app-screen').classList.add('hidden');
@@ -982,13 +1024,330 @@
             localStorage.setItem(STORAGE_KEY_USER, JSON.stringify(currentUser));
             updateUserPanelUI();
             renderCallParticipants();
+
+            // Avisar amigos conectados sobre atualização de perfil
+            Object.values(activeConnections).forEach(conn => {
+                if (conn.open) {
+                    conn.send({
+                        type: 'PROFILE_UPDATE',
+                        user: {
+                            peerId: currentUser.peerId,
+                            username: currentUser.username,
+                            avatar: currentUser.avatar,
+                            status: currentUser.status
+                        }
+                    });
+                }
+            });
+
             closeProfileModal();
             showToast('Perfil atualizado!', 'success');
         }
 
         /**
          * =====================================================================
-         * 3. SISTEMA DE AMIGOS & CHAT EM TEMPO REAL (BOTS + MULTI-ABA)
+         * 3. REDE P2P REAL (PEERJS / WEBRTC) — CONEXÃO ENTRE HUMANOS REAIS
+         * =====================================================================
+         */
+        function initPeerNetwork() {
+            if (peer) {
+                peer.destroy();
+            }
+
+            const badge = document.getElementById('p2p-connection-badge');
+            badge.innerHTML = `<span class="w-2 h-2 rounded-full bg-discord-yellow animate-ping"></span> Conectando à rede P2P...`;
+
+            peer = new Peer(currentUser.peerId, {
+                debug: 1
+            });
+
+            peer.on('open', (id) => {
+                currentUser.peerId = id;
+                localStorage.setItem(STORAGE_KEY_USER, JSON.stringify(currentUser));
+                document.getElementById('my-friend-code-display').value = id;
+
+                badge.className = 'text-[11px] font-semibold text-discord-green flex items-center gap-1.5';
+                badge.innerHTML = `<span class="w-2 h-2 rounded-full bg-discord-green"></span> Online na Rede P2P`;
+
+                // Reconectar automaticamente a todos os amigos salvos
+                reconnectToSavedFriends();
+
+                // Verificar se abriu via link de convite (?add=ID)
+                checkInviteUrlParam();
+            });
+
+            // Receber conexão de dados de outro humano
+            peer.on('connection', (conn) => {
+                setupDataConnection(conn);
+            });
+
+            // Receber chamada de voz / transmissão de tela de outro humano
+            peer.on('call', (mediaConn) => {
+                handleIncomingMediaCall(mediaConn);
+            });
+
+            peer.on('error', (err) => {
+                console.warn('Erro P2P:', err.type, err);
+                if (err.type === 'unavailable-id') {
+                    // Se o ID já estiver em uso em outra aba, gera um novo sufixo
+                    currentUser.peerId = generateUniquePeerId(currentUser.username);
+                    initPeerNetwork();
+                } else if (err.type === 'peer-unavailable') {
+                    showToast('Este amigo está offline no momento ou o código está incorreto.', 'warning');
+                }
+            });
+        }
+
+        function reconnectToSavedFriends() {
+            const friends = getFriends();
+            friends.forEach(friend => {
+                if (friend.peerId && friend.peerId !== currentUser.peerId) {
+                    connectToPeer(friend.peerId, false);
+                }
+            });
+        }
+
+        function connectToPeer(targetPeerId, sendFriendRequest = false) {
+            if (!peer || !peer.open) return null;
+            if (targetPeerId === currentUser.peerId) {
+                showToast('Você não pode adicionar a si mesmo!', 'warning');
+                return null;
+            }
+
+            if (activeConnections[targetPeerId] && activeConnections[targetPeerId].open) {
+                if (sendFriendRequest) {
+                    activeConnections[targetPeerId].send({
+                        type: 'FRIEND_REQUEST',
+                        from: {
+                            peerId: currentUser.peerId,
+                            username: currentUser.username,
+                            avatar: currentUser.avatar,
+                            status: currentUser.status || 'online'
+                        }
+                    });
+                    showToast('Pedido de amizade enviado!', 'success');
+                }
+                return activeConnections[targetPeerId];
+            }
+
+            const conn = peer.connect(targetPeerId, { reliable: true });
+            setupDataConnection(conn, sendFriendRequest);
+            return conn;
+        }
+
+        function setupDataConnection(conn, sendFriendRequestOnOpen = false) {
+            activeConnections[conn.peer] = conn;
+
+            conn.on('open', () => {
+                onlinePeers[conn.peer] = true;
+
+                // Envia handshake com dados do perfil
+                conn.send({
+                    type: 'HANDSHAKE',
+                    user: {
+                        peerId: currentUser.peerId,
+                        username: currentUser.username,
+                        avatar: currentUser.avatar,
+                        status: currentUser.status || 'online'
+                    }
+                });
+
+                if (sendFriendRequestOnOpen) {
+                    conn.send({
+                        type: 'FRIEND_REQUEST',
+                        from: {
+                            peerId: currentUser.peerId,
+                            username: currentUser.username,
+                            avatar: currentUser.avatar,
+                            status: currentUser.status || 'online'
+                        }
+                    });
+                    showToast(`Pedido de amizade enviado para ${conn.peer}!`, 'success');
+                }
+
+                renderFriendsAndDMs();
+                updateChatHeaderStatus();
+            });
+
+            conn.on('data', (data) => {
+                handleIncomingP2PData(conn, data);
+            });
+
+            conn.on('close', () => {
+                delete onlinePeers[conn.peer];
+                delete activeConnections[conn.peer];
+                renderFriendsAndDMs();
+                updateChatHeaderStatus();
+            });
+        }
+
+        function handleIncomingP2PData(conn, data) {
+            if (!data || !data.type) return;
+
+            switch (data.type) {
+                case 'HANDSHAKE':
+                case 'PROFILE_UPDATE': {
+                    const friends = getFriends();
+                    const idx = friends.findIndex(f => f.peerId === data.user.peerId);
+                    if (idx !== -1) {
+                        friends[idx].username = data.user.username;
+                        friends[idx].avatar = data.user.avatar;
+                        friends[idx].status = data.user.status || 'online';
+                        saveFriends(friends);
+                        renderFriendsAndDMs();
+                        if (activeFriendId === data.user.peerId) {
+                            document.getElementById('chat-header-name').textContent = data.user.username;
+                            document.getElementById('chat-header-avatar').src = data.user.avatar;
+                        }
+                    }
+                    break;
+                }
+
+                case 'FRIEND_REQUEST': {
+                    const sender = data.from;
+                    const friends = getFriends();
+                    // Se já for amigo confirmado, apenas aceita automaticamente
+                    if (friends.some(f => f.peerId === sender.peerId)) {
+                        conn.send({
+                            type: 'FRIEND_ACCEPTED',
+                            user: {
+                                peerId: currentUser.peerId,
+                                username: currentUser.username,
+                                avatar: currentUser.avatar,
+                                status: currentUser.status || 'online'
+                            }
+                        });
+                        return;
+                    }
+
+                    const pending = getPendingRequests();
+                    if (!pending.some(p => p.peerId === sender.peerId)) {
+                        pending.push({
+                            peerId: sender.peerId,
+                            username: sender.username,
+                            avatar: sender.avatar,
+                            direction: 'incoming'
+                        });
+                        savePendingRequests(pending);
+                        updatePendingBadge();
+                        renderPendingRequests();
+                        showToast(`${sender.username} enviou um pedido de amizade!`, 'info');
+                    }
+                    break;
+                }
+
+                case 'FRIEND_ACCEPTED': {
+                    const friendUser = data.user;
+                    addConfirmedFriend({
+                        id: friendUser.peerId,
+                        peerId: friendUser.peerId,
+                        username: friendUser.username,
+                        avatar: friendUser.avatar,
+                        status: friendUser.status || 'online'
+                    });
+                    // Remover dos pendentes se estava lá
+                    const pending = getPendingRequests().filter(p => p.peerId !== friendUser.peerId);
+                    savePendingRequests(pending);
+                    updatePendingBadge();
+                    renderPendingRequests();
+                    showToast(`${friendUser.username} aceitou seu pedido de amizade!`, 'success');
+                    break;
+                }
+
+                case 'CHAT_MESSAGE': {
+                    const friends = getFriends();
+                    let senderFriend = friends.find(f => f.peerId === conn.peer);
+                    if (!senderFriend && data.sender) {
+                        senderFriend = {
+                            id: conn.peer,
+                            peerId: conn.peer,
+                            username: data.sender.username,
+                            avatar: data.sender.avatar,
+                            status: 'online'
+                        };
+                        addConfirmedFriend(senderFriend);
+                    }
+
+                    appendMessageToChat(conn.peer, {
+                        senderId: conn.peer,
+                        senderName: data.sender ? data.sender.username : (senderFriend ? senderFriend.username : conn.peer),
+                        senderAvatar: data.sender ? data.sender.avatar : (senderFriend ? senderFriend.avatar : ''),
+                        text: data.text || '',
+                        image: data.image || null,
+                        timestamp: new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })
+                    });
+
+                    if (activeFriendId !== conn.peer) {
+                        showToast(`Nova mensagem de ${data.sender ? data.sender.username : conn.peer}`, 'info');
+                    }
+                    break;
+                }
+
+                case 'TYPING': {
+                    if (activeFriendId === conn.peer) {
+                        const typingEl = document.getElementById('typing-indicator');
+                        document.getElementById('typing-text').textContent = `${data.username} está digitando...`;
+                        typingEl.classList.remove('hidden');
+                        clearTimeout(typingTimeout);
+                        typingTimeout = setTimeout(() => typingEl.classList.add('hidden'), 2000);
+                    }
+                    break;
+                }
+
+                case 'CALL_ENDED': {
+                    if (inCall && callPartner && callPartner.peerId === conn.peer) {
+                        leaveCall(false);
+                        showToast('O amigo encerrou a chamada.', 'info');
+                    }
+                    break;
+                }
+
+                case 'SCREEN_SHARE_STOPPED': {
+                    if (inCall && callPartner && callPartner.peerId === conn.peer) {
+                        document.getElementById('screen-share-container').classList.add('hidden');
+                        document.getElementById('screen-video').srcObject = null;
+                        showToast('O amigo encerrou a transmissão de tela.', 'info');
+                    }
+                    break;
+                }
+            }
+        }
+
+        function copyMyFriendCode() {
+            const input = document.getElementById('my-friend-code-display');
+            input.select();
+            document.execCommand('copy');
+            showToast('Código de Amigo copiado! Envie para seu amigo.', 'success');
+        }
+
+        function copyInviteLink() {
+            if (!currentUser) return;
+            const url = new URL(window.location.href);
+            url.searchParams.set('add', currentUser.peerId);
+            const tempInput = document.createElement('input');
+            tempInput.value = url.toString();
+            document.body.appendChild(tempInput);
+            tempInput.select();
+            document.execCommand('copy');
+            document.body.removeChild(tempInput);
+            showToast('Link de convite copiado! Quando seu amigo abrir, vocês se conectam.', 'success');
+        }
+
+        function checkInviteUrlParam() {
+            const params = new URLSearchParams(window.location.search);
+            const addId = params.get('add');
+            if (addId && addId !== currentUser.peerId) {
+                switchFriendsTab('add');
+                document.getElementById('add-friend-input').value = addId;
+                connectToPeer(addId, true);
+                // Limpa parâmetro da URL sem recarregar
+                window.history.replaceState({}, document.title, window.location.pathname);
+            }
+        }
+
+        /**
+         * =====================================================================
+         * 4. SISTEMA DE AMIGOS REAIS, PEDIDOS PENDENTES & CHAT P2P
          * =====================================================================
          */
         function getFriends() {
@@ -999,12 +1358,40 @@
             localStorage.setItem(STORAGE_KEY_FRIENDS, JSON.stringify(friends));
         }
 
+        function getPendingRequests() {
+            return JSON.parse(localStorage.getItem(STORAGE_KEY_PENDING) || '[]');
+        }
+
+        function savePendingRequests(list) {
+            localStorage.setItem(STORAGE_KEY_PENDING, JSON.stringify(list));
+        }
+
         function getChats() {
             return JSON.parse(localStorage.getItem(STORAGE_KEY_CHATS) || '{}');
         }
 
         function saveChats(chats) {
             localStorage.setItem(STORAGE_KEY_CHATS, JSON.stringify(chats));
+        }
+
+        function addConfirmedFriend(friendObj) {
+            const friends = getFriends();
+            if (!friends.some(f => f.peerId === friendObj.peerId)) {
+                friends.push(friendObj);
+                saveFriends(friends);
+            }
+            renderFriendsAndDMs();
+        }
+
+        function updatePendingBadge() {
+            const incoming = getPendingRequests().filter(p => p.direction === 'incoming');
+            const badge = document.getElementById('pending-badge');
+            if (incoming.length > 0) {
+                badge.textContent = incoming.length;
+                badge.classList.remove('hidden');
+            } else {
+                badge.classList.add('hidden');
+            }
         }
 
         function switchView(view) {
@@ -1033,25 +1420,30 @@
             switchView('friends');
             currentFriendsTab = tab;
 
-            ['online', 'all', 'add'].forEach(t => {
+            ['online', 'all', 'pending', 'add'].forEach(t => {
                 const el = document.getElementById(`tab-${t}`);
+                if (!el) return;
                 if (t === 'add') {
                     el.className = tab === 'add'
                         ? 'px-2.5 py-1 rounded text-xs sm:text-sm font-semibold bg-transparent text-discord-green border border-discord-green transition'
                         : 'px-2.5 py-1 rounded text-xs sm:text-sm font-semibold bg-discord-green text-white hover:bg-emerald-600 transition';
                 } else {
                     el.className = tab === t
-                        ? 'px-2 py-1 rounded text-xs sm:text-sm font-medium bg-discord-active text-white transition'
-                        : 'px-2 py-1 rounded text-xs sm:text-sm font-medium text-discord-muted hover:bg-discord-hover hover:text-discord-text transition';
+                        ? 'px-2 py-1 rounded text-xs sm:text-sm font-medium bg-discord-active text-white transition flex items-center gap-1.5'
+                        : 'px-2 py-1 rounded text-xs sm:text-sm font-medium text-discord-muted hover:bg-discord-hover hover:text-discord-text transition flex items-center gap-1.5';
                 }
             });
 
+            document.getElementById('friends-add-section').classList.add('hidden');
+            document.getElementById('friends-pending-section').classList.add('hidden');
+            document.getElementById('friends-list-section').classList.add('hidden');
+
             if (tab === 'add') {
                 document.getElementById('friends-add-section').classList.remove('hidden');
-                document.getElementById('friends-list-section').classList.add('hidden');
-                renderSuggestedFriends();
+            } else if (tab === 'pending') {
+                document.getElementById('friends-pending-section').classList.remove('hidden');
+                renderPendingRequests();
             } else {
-                document.getElementById('friends-add-section').classList.add('hidden');
                 document.getElementById('friends-list-section').classList.remove('hidden');
                 renderFriendsAndDMs();
             }
@@ -1060,65 +1452,126 @@
         function handleAddFriend(e) {
             e.preventDefault();
             const input = document.getElementById('add-friend-input');
-            const name = input.value.trim();
-            if (!name) return;
+            let targetCode = input.value.trim();
+            if (!targetCode) return;
 
-            addFriendByName(name);
-            input.value = '';
-        }
+            // Caso o usuário cole o link completo de convite em vez de apenas o ID
+            if (targetCode.includes('add=')) {
+                try {
+                    const urlObj = new URL(targetCode);
+                    targetCode = urlObj.searchParams.get('add') || targetCode;
+                } catch (_) {}
+            }
 
-        function addFriendByName(name) {
-            const friends = getFriends();
-            if (friends.some(f => f.username.toLowerCase() === name.toLowerCase())) {
-                showToast(`${name} já está na sua lista de amigos!`, 'warning');
+            if (targetCode === currentUser.peerId) {
+                showToast('Esse é o seu próprio Código de Amigo!', 'warning');
                 return;
             }
 
-            const newFriend = {
-                id: 'friend-' + Date.now(),
-                username: name,
-                avatar: `https://api.dicebear.com/7.x/avataaars/svg?seed=${encodeURIComponent(name)}&backgroundColor=5865f2`,
-                status: 'online',
-                activity: 'Online no NexusCord 3D',
-                isBot: true,
-                replies: [
-                    `Opa! Valeu por me adicionar, ${currentUser.username}! 🤝`,
-                    'Tô pronto pra jogar ou entrar em chamada!',
-                    'Manda aí o que você tá achando do NexusCord 3D!'
-                ]
-            };
-
-            friends.push(newFriend);
-            saveFriends(friends);
-            renderFriendsAndDMs();
-            showToast(`Pedido aceito! ${name} agora é seu amigo.`, 'success');
-
-            // Notificar outras abas
-            if (broadcastChannel) {
-                broadcastChannel.postMessage({ type: 'FRIEND_ADDED', from: currentUser, target: name });
+            const friends = getFriends();
+            if (friends.some(f => f.peerId === targetCode)) {
+                showToast('Essa pessoa já está na sua lista de amigos!', 'warning');
+                return;
             }
+
+            // Salva nos pendentes enviados
+            const pending = getPendingRequests();
+            if (!pending.some(p => p.peerId === targetCode)) {
+                pending.push({
+                    peerId: targetCode,
+                    username: targetCode,
+                    avatar: `https://api.dicebear.com/7.x/avataaars/svg?seed=${encodeURIComponent(targetCode)}&backgroundColor=5865f2`,
+                    direction: 'outgoing'
+                });
+                savePendingRequests(pending);
+            }
+
+            connectToPeer(targetCode, true);
+            input.value = '';
+            switchFriendsTab('pending');
         }
 
-        function renderSuggestedFriends() {
-            const suggestions = [
-                { name: 'ShadowStriker#99', desc: 'FPS & Battle Royale' },
-                { name: 'PixelQueen', desc: 'Streamer & Designer 3D' },
-                { name: 'ByteWizard', desc: 'Desenvolvedor WebGL' },
-                { name: 'NovaHorizon', desc: 'RPG & Aventura' }
-            ];
-            const container = document.getElementById('suggested-friends-list');
-            container.innerHTML = suggestions.map(s => `
-                <div class="bg-[#2b2d31] p-3 rounded-lg flex items-center justify-between border border-white/5">
-                    <div class="flex items-center gap-2.5">
-                        <img src="https://api.dicebear.com/7.x/bottts/svg?seed=${s.name}&backgroundColor=5865f2" class="w-9 h-9 rounded-full">
-                        <div>
-                            <div class="text-xs font-bold text-white">${s.name}</div>
-                            <div class="text-[11px] text-discord-muted">${s.desc}</div>
+        function acceptFriendRequest(peerId) {
+            const pending = getPendingRequests();
+            const req = pending.find(p => p.peerId === peerId);
+            if (!req) return;
+
+            addConfirmedFriend({
+                id: req.peerId,
+                peerId: req.peerId,
+                username: req.username,
+                avatar: req.avatar,
+                status: 'online'
+            });
+
+            savePendingRequests(pending.filter(p => p.peerId !== peerId));
+            updatePendingBadge();
+            renderPendingRequests();
+
+            const conn = connectToPeer(peerId, false);
+            const sendAccept = () => {
+                if (conn && conn.open) {
+                    conn.send({
+                        type: 'FRIEND_ACCEPTED',
+                        user: {
+                            peerId: currentUser.peerId,
+                            username: currentUser.username,
+                            avatar: currentUser.avatar,
+                            status: currentUser.status || 'online'
+                        }
+                    });
+                }
+            };
+            if (conn && conn.open) sendAccept();
+            else if (conn) conn.on('open', sendAccept);
+
+            showToast(`Você e ${req.username} agora são amigos!`, 'success');
+        }
+
+        function rejectFriendRequest(peerId) {
+            const pending = getPendingRequests().filter(p => p.peerId !== peerId);
+            savePendingRequests(pending);
+            updatePendingBadge();
+            renderPendingRequests();
+            showToast('Pedido removido.', 'info');
+        }
+
+        function renderPendingRequests() {
+            const pending = getPendingRequests();
+            const container = document.getElementById('pending-requests-container');
+            document.getElementById('pending-count-label').textContent = `Pedidos Pendentes — ${pending.length}`;
+
+            if (pending.length === 0) {
+                container.innerHTML = `
+                    <div class="text-center py-12 text-discord-muted">
+                        <i class="fa-solid fa-envelope-open text-4xl mb-3 opacity-40"></i>
+                        <p class="text-sm">Nenhum pedido de amizade pendente no momento.</p>
+                    </div>
+                `;
+                return;
+            }
+
+            container.innerHTML = pending.map(p => `
+                <div class="flex items-center justify-between py-3 px-2 hover:bg-discord-hover/60 rounded-lg transition">
+                    <div class="flex items-center gap-3 min-w-0">
+                        <img src="${p.avatar}" class="w-10 h-10 rounded-full object-cover bg-discord-servers">
+                        <div class="min-w-0">
+                            <div class="text-sm font-bold text-white truncate">${escapeHTML(p.username)}</div>
+                            <div class="text-xs text-discord-muted truncate">
+                                ${p.direction === 'incoming' ? 'Pedido de amizade recebido' : 'Pedido enviado (aguardando amigo ficar online)'}
+                            </div>
                         </div>
                     </div>
-                    <button onclick="addFriendByName('${s.name}')" class="px-2.5 py-1.5 rounded bg-discord-blurple hover:bg-discord-blurpleHover text-white text-xs font-semibold transition">
-                        Adicionar
-                    </button>
+                    <div class="flex items-center gap-2">
+                        ${p.direction === 'incoming' ? `
+                            <button onclick="acceptFriendRequest('${p.peerId}')" class="w-9 h-9 rounded-full bg-[#2b2d31] hover:bg-discord-green text-discord-green hover:text-white flex items-center justify-center transition" title="Aceitar">
+                                <i class="fa-solid fa-check text-xs"></i>
+                            </button>
+                        ` : ''}
+                        <button onclick="rejectFriendRequest('${p.peerId}')" class="w-9 h-9 rounded-full bg-[#2b2d31] hover:bg-discord-red text-discord-muted hover:text-white flex items-center justify-center transition" title="Cancelar / Recusar">
+                            <i class="fa-solid fa-xmark text-xs"></i>
+                        </button>
+                    </div>
                 </div>
             `).join('');
         }
@@ -1129,59 +1582,69 @@
             const cardsContainer = document.getElementById('friends-cards-container');
 
             // Renderizar sidebar de DMs
-            dmList.innerHTML = friends.map(f => {
-                const isSelected = activeFriendId === f.id;
-                const statusColor = f.status === 'online' ? 'bg-discord-green' : (f.status === 'idle' ? 'bg-discord-yellow' : 'bg-discord-red');
-                return `
-                    <button onclick="openChatWithFriend('${f.id}')" class="w-full flex items-center gap-3 px-2.5 py-2 rounded-md ${isSelected ? 'bg-discord-active text-white' : 'text-discord-muted hover:bg-discord-hover hover:text-discord-text'} transition group">
-                        <div class="relative flex-shrink-0">
-                            <img src="${f.avatar}" class="w-8 h-8 rounded-full object-cover bg-discord-servers">
-                            <span class="absolute bottom-0 right-0 w-2.5 h-2.5 rounded-full ${statusColor} border-2 border-discord-sidebar"></span>
-                        </div>
-                        <div class="text-left min-w-0 flex-1">
-                            <div class="text-sm font-medium truncate">${f.username}</div>
-                            <div class="text-[11px] text-discord-muted truncate">${f.activity || 'Online'}</div>
-                        </div>
-                    </button>
-                `;
-            }).join('');
+            if (friends.length === 0) {
+                dmList.innerHTML = `<div class="px-2 py-4 text-xs text-discord-muted text-center">Nenhum amigo adicionado ainda.</div>`;
+            } else {
+                dmList.innerHTML = friends.map(f => {
+                    const isOnline = !!onlinePeers[f.peerId];
+                    const isSelected = activeFriendId === f.peerId;
+                    const statusColor = isOnline ? 'bg-discord-green' : 'bg-gray-500';
+                    return `
+                        <button onclick="openChatWithFriend('${f.peerId}')" class="w-full flex items-center gap-3 px-2.5 py-2 rounded-md ${isSelected ? 'bg-discord-active text-white' : 'text-discord-muted hover:bg-discord-hover hover:text-discord-text'} transition group">
+                            <div class="relative flex-shrink-0">
+                                <img src="${f.avatar}" class="w-8 h-8 rounded-full object-cover bg-discord-servers">
+                                <span class="absolute bottom-0 right-0 w-2.5 h-2.5 rounded-full ${statusColor} border-2 border-discord-sidebar"></span>
+                            </div>
+                            <div class="text-left min-w-0 flex-1">
+                                <div class="text-sm font-medium truncate">${escapeHTML(f.username)}</div>
+                                <div class="text-[11px] text-discord-muted truncate">${isOnline ? 'Online (P2P)' : 'Offline'}</div>
+                            </div>
+                        </button>
+                    `;
+                }).join('');
+            }
 
             // Filtrar amigos para a aba principal
             const filtered = currentFriendsTab === 'online'
-                ? friends.filter(f => f.status === 'online')
+                ? friends.filter(f => !!onlinePeers[f.peerId])
                 : friends;
 
-            document.getElementById('friends-count-label').textContent = `${currentFriendsTab === 'online' ? 'Disponível' : 'Todos os Amigos'} — ${filtered.length}`;
+            document.getElementById('friends-count-label').textContent = `${currentFriendsTab === 'online' ? 'Online' : 'Todos os Amigos'} — ${filtered.length}`;
 
             if (filtered.length === 0) {
                 cardsContainer.innerHTML = `
-                    <div class="text-center py-12 text-discord-muted">
-                        <i class="fa-solid fa-user-astronaut text-4xl mb-3 opacity-50"></i>
-                        <p class="text-sm">Nenhum amigo encontrado nesta aba.</p>
+                    <div class="text-center py-12 text-discord-muted max-w-md mx-auto">
+                        <i class="fa-solid fa-user-group text-4xl mb-3 opacity-40"></i>
+                        <p class="text-sm font-medium text-white mb-1">Nenhum amigo ${currentFriendsTab === 'online' ? 'online' : 'adicionado'} no momento</p>
+                        <p class="text-xs mb-4">Clique em "Adicionar Amigo" para copiar seu Código de Amigo ou colar o código de alguém.</p>
+                        <button onclick="switchFriendsTab('add')" class="bg-discord-blurple hover:bg-discord-blurpleHover text-white text-xs font-semibold px-4 py-2 rounded-md transition">
+                            Adicionar Amigo Agora
+                        </button>
                     </div>
                 `;
                 return;
             }
 
             cardsContainer.innerHTML = filtered.map(f => {
-                const statusColor = f.status === 'online' ? 'bg-discord-green' : 'bg-discord-yellow';
+                const isOnline = !!onlinePeers[f.peerId];
+                const statusColor = isOnline ? 'bg-discord-green' : 'bg-gray-500';
                 return `
                     <div class="flex items-center justify-between py-3 px-2 hover:bg-discord-hover/60 rounded-lg transition group">
-                        <div onclick="openChatWithFriend('${f.id}')" class="flex items-center gap-3 cursor-pointer flex-1 min-w-0">
+                        <div onclick="openChatWithFriend('${f.peerId}')" class="flex items-center gap-3 cursor-pointer flex-1 min-w-0">
                             <div class="relative">
                                 <img src="${f.avatar}" class="w-10 h-10 rounded-full object-cover bg-discord-servers">
                                 <span class="absolute bottom-0 right-0 w-3 h-3 rounded-full ${statusColor} border-2 border-discord-bg"></span>
                             </div>
                             <div class="min-w-0">
-                                <div class="text-sm font-bold text-white truncate">${f.username}</div>
-                                <div class="text-xs text-discord-muted truncate">${f.activity || 'Online'}</div>
+                                <div class="text-sm font-bold text-white truncate">${escapeHTML(f.username)}</div>
+                                <div class="text-xs text-discord-muted truncate">${isOnline ? 'Online • Conectado via P2P' : 'Offline • Clique para tentar reconectar'}</div>
                             </div>
                         </div>
                         <div class="flex items-center gap-2">
-                            <button onclick="openChatWithFriend('${f.id}')" class="w-9 h-9 rounded-full bg-[#2b2d31] hover:bg-[#1e1f22] text-discord-text flex items-center justify-center transition" title="Enviar Mensagem">
+                            <button onclick="openChatWithFriend('${f.peerId}')" class="w-9 h-9 rounded-full bg-[#2b2d31] hover:bg-[#1e1f22] text-discord-text flex items-center justify-center transition" title="Conversar">
                                 <i class="fa-solid fa-message text-xs"></i>
                             </button>
-                            <button onclick="openChatAndCall('${f.id}')" class="w-9 h-9 rounded-full bg-[#2b2d31] hover:bg-discord-green text-discord-text hover:text-white flex items-center justify-center transition" title="Iniciar Chamada de Voz">
+                            <button onclick="openChatAndCall('${f.peerId}')" class="w-9 h-9 rounded-full bg-[#2b2d31] hover:bg-discord-green text-discord-text hover:text-white flex items-center justify-center transition" title="Iniciar Ligação">
                                 <i class="fa-solid fa-phone text-xs"></i>
                             </button>
                         </div>
@@ -1190,35 +1653,33 @@
             }).join('');
         }
 
-        function openChatWithFriend(friendId) {
+        function openChatWithFriend(peerId) {
             const friends = getFriends();
-            const friend = friends.find(f => f.id === friendId);
+            const friend = friends.find(f => f.peerId === peerId);
             if (!friend) return;
 
-            activeFriendId = friendId;
+            activeFriendId = peerId;
             switchView('chat');
             renderFriendsAndDMs();
 
             document.getElementById('chat-header-avatar').src = friend.avatar;
             document.getElementById('chat-header-name').textContent = friend.username;
             document.getElementById('chat-message-input').placeholder = `Conversar com @${friend.username}`;
+            updateChatHeaderStatus();
 
-            // Criar mensagem de boas-vindas inicial se o chat estiver vazio
-            const chats = getChats();
-            if (!chats[friendId] || chats[friendId].length === 0) {
-                chats[friendId] = [
-                    {
-                        senderId: friend.id,
-                        senderName: friend.username,
-                        senderAvatar: friend.avatar,
-                        text: `Olá ${currentUser.username}! Este é o início do seu histórico de mensagens diretas com ${friend.username}. Clique no botão verde de ligar acima para entrar em call ou transmitir sua tela!`,
-                        timestamp: new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })
-                    }
-                ];
-                saveChats(chats);
+            // Se estiver offline, tenta reconectar automaticamente ao abrir o chat
+            if (!onlinePeers[peerId]) {
+                connectToPeer(peerId, false);
             }
 
             renderChatMessages();
+        }
+
+        function updateChatHeaderStatus() {
+            if (!activeFriendId) return;
+            const isOnline = !!onlinePeers[activeFriendId];
+            const dot = document.getElementById('chat-header-status');
+            dot.className = `w-2.5 h-2.5 rounded-full flex-shrink-0 ${isOnline ? 'bg-discord-green' : 'bg-gray-500'}`;
         }
 
         function renderChatMessages() {
@@ -1227,22 +1688,41 @@
             const messages = chats[activeFriendId] || [];
             const container = document.getElementById('chat-messages-container');
 
+            if (messages.length === 0) {
+                container.innerHTML = `
+                    <div class="py-8 text-center text-discord-muted">
+                        <p class="text-sm font-semibold text-white">Este é o início da sua conversa direta!</p>
+                        <p class="text-xs mt-1">Envie uma mensagem abaixo ou clique em Ligar / Transmitir Tela no topo.</p>
+                    </div>
+                `;
+                return;
+            }
+
             container.innerHTML = messages.map(msg => `
                 <div class="flex items-start gap-3 hover:bg-black/10 p-1.5 rounded-lg transition">
                     <img src="${msg.senderAvatar}" class="w-10 h-10 rounded-full object-cover flex-shrink-0 mt-0.5 bg-discord-servers">
                     <div class="min-w-0 flex-1">
                         <div class="flex items-baseline gap-2">
-                            <span class="font-bold text-sm text-white hover:underline cursor-pointer">${msg.senderName}</span>
+                            <span class="font-bold text-sm text-white hover:underline cursor-pointer">${escapeHTML(msg.senderName)}</span>
                             <span class="text-[11px] text-discord-muted">${msg.timestamp}</span>
                         </div>
                         ${msg.image ? `<img src="${msg.image}" class="mt-2 max-w-xs rounded-lg border border-white/10 shadow-md">` : ''}
-                        <p class="text-sm text-discord-text leading-relaxed break-words mt-0.5">${escapeHTML(msg.text)}</p>
+                        ${msg.text ? `<p class="text-sm text-discord-text leading-relaxed break-words mt-0.5">${escapeHTML(msg.text)}</p>` : ''}
                     </div>
                 </div>
             `).join('');
 
             container.scrollTop = container.scrollHeight;
         }
+
+        // Notificar amigo quando estiver digitando
+        document.getElementById('chat-message-input').addEventListener('input', () => {
+            if (!activeFriendId) return;
+            const conn = activeConnections[activeFriendId];
+            if (conn && conn.open) {
+                conn.send({ type: 'TYPING', username: currentUser.username });
+            }
+        });
 
         function handleSendMessage(e) {
             e.preventDefault();
@@ -1252,54 +1732,90 @@
             const text = input.value.trim();
             if (!text) return;
 
-            appendMessageToChat(activeFriendId, {
-                senderId: currentUser.username,
+            const msgObj = {
+                senderId: currentUser.peerId,
                 senderName: currentUser.username,
                 senderAvatar: currentUser.avatar,
                 text: text,
                 timestamp: new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })
-            });
+            };
 
+            appendMessageToChat(activeFriendId, msgObj);
             input.value = '';
 
-            // Sincronizar via BroadcastChannel para outras abas abertas
-            if (broadcastChannel) {
-                broadcastChannel.postMessage({
+            // Enviar via P2P real para o amigo humano
+            let conn = activeConnections[activeFriendId];
+            if (!conn || !conn.open) {
+                conn = connectToPeer(activeFriendId, false);
+            }
+            if (conn && conn.open) {
+                conn.send({
                     type: 'CHAT_MESSAGE',
-                    fromUser: currentUser,
-                    toFriendId: activeFriendId,
+                    sender: {
+                        peerId: currentUser.peerId,
+                        username: currentUser.username,
+                        avatar: currentUser.avatar
+                    },
                     text: text
                 });
-            }
-
-            // Resposta automática do Bot Amigo
-            const friend = getFriends().find(f => f.id === activeFriendId);
-            if (friend && friend.isBot) {
-                const typingEl = document.getElementById('typing-indicator');
-                document.getElementById('typing-text').textContent = `${friend.username} está digitando...`;
-                typingEl.classList.remove('hidden');
-
-                setTimeout(() => {
-                    typingEl.classList.add('hidden');
-                    const replyPool = friend.replies || ['Legal! Bora jogar!'];
-                    const randomReply = replyPool[Math.floor(Math.random() * replyPool.length)];
-                    appendMessageToChat(friend.id, {
-                        senderId: friend.id,
-                        senderName: friend.username,
-                        senderAvatar: friend.avatar,
-                        text: randomReply,
-                        timestamp: new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })
-                    });
-                }, 1100);
+            } else {
+                showToast('Amigo offline: mensagem salva localmente no seu histórico.', 'warning');
             }
         }
 
-        function appendMessageToChat(friendId, msgObj) {
+        // Envio de imagem real pelo chat P2P
+        document.getElementById('chat-image-input').addEventListener('change', function(e) {
+            const file = e.target.files[0];
+            if (!file || !activeFriendId) return;
+
+            const reader = new FileReader();
+            reader.onload = function(ev) {
+                const img = new Image();
+                img.onload = function() {
+                    const canvas = document.createElement('canvas');
+                    const maxW = 520;
+                    const scale = Math.min(1, maxW / img.width);
+                    canvas.width = img.width * scale;
+                    canvas.height = img.height * scale;
+                    const ctx = canvas.getContext('2d');
+                    ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+                    const compressedUrl = canvas.toDataURL('image/jpeg', 0.8);
+
+                    const msgObj = {
+                        senderId: currentUser.peerId,
+                        senderName: currentUser.username,
+                        senderAvatar: currentUser.avatar,
+                        text: '',
+                        image: compressedUrl,
+                        timestamp: new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })
+                    };
+                    appendMessageToChat(activeFriendId, msgObj);
+
+                    const conn = activeConnections[activeFriendId];
+                    if (conn && conn.open) {
+                        conn.send({
+                            type: 'CHAT_MESSAGE',
+                            sender: {
+                                peerId: currentUser.peerId,
+                                username: currentUser.username,
+                                avatar: currentUser.avatar
+                            },
+                            image: compressedUrl
+                        });
+                    }
+                };
+                img.src = ev.target.result;
+            };
+            reader.readAsDataURL(file);
+            e.target.value = '';
+        });
+
+        function appendMessageToChat(friendPeerId, msgObj) {
             const chats = getChats();
-            if (!chats[friendId]) chats[friendId] = [];
-            chats[friendId].push(msgObj);
+            if (!chats[friendPeerId]) chats[friendPeerId] = [];
+            chats[friendPeerId].push(msgObj);
             saveChats(chats);
-            if (activeFriendId === friendId) {
+            if (activeFriendId === friendPeerId) {
                 renderChatMessages();
             }
         }
@@ -1310,25 +1826,8 @@
             input.focus();
         }
 
-        function sendQuickGif() {
-            if (!activeFriendId) return;
-            const banners = [
-                'https://placehold.co/400x200/5865f2/ffffff?text=GG+WP!+NexusCord+3D',
-                'https://placehold.co/400x200/23a559/ffffff?text=BORA+CALL+GALERA!+%F0%9F%8E%AE'
-            ];
-            const chosen = banners[Math.floor(Math.random() * banners.length)];
-            appendMessageToChat(activeFriendId, {
-                senderId: currentUser.username,
-                senderName: currentUser.username,
-                senderAvatar: currentUser.avatar,
-                text: 'Enviou um card rápido:',
-                image: chosen,
-                timestamp: new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })
-            });
-        }
-
         function escapeHTML(str) {
-            return str.replace(/[&<>'"]/g, tag => ({
+            return String(str).replace(/[&<>'"]/g, tag => ({
                 '&': '&amp;',
                 '<': '&lt;',
                 '>': '&gt;',
@@ -1337,51 +1836,10 @@
             }[tag] || tag));
         }
 
-        // Listener de Comunicação entre Abas (BroadcastChannel)
-        if (broadcastChannel) {
-            broadcastChannel.onmessage = (event) => {
-                const data = event.data;
-                if (!currentUser) return;
-
-                if (data.type === 'USER_ONLINE' && data.user.username !== currentUser.username) {
-                    const friends = getFriends();
-                    if (!friends.some(f => f.username === data.user.username)) {
-                        friends.unshift({
-                            id: 'tab-' + data.user.username,
-                            username: data.user.username,
-                            avatar: data.user.avatar,
-                            status: 'online',
-                            activity: 'Conectado em outra aba!',
-                            isBot: false
-                        });
-                        saveFriends(friends);
-                        renderFriendsAndDMs();
-                        showToast(`${data.user.username} entrou online em outra aba!`, 'info');
-                    }
-                } else if (data.type === 'CHAT_MESSAGE' && data.fromUser.username !== currentUser.username) {
-                    const senderId = 'tab-' + data.fromUser.username;
-                    appendMessageToChat(senderId, {
-                        senderId: senderId,
-                        senderName: data.fromUser.username,
-                        senderAvatar: data.fromUser.avatar,
-                        text: data.text,
-                        timestamp: new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })
-                    });
-                    showToast(`Nova mensagem de ${data.fromUser.username}`, 'info');
-                }
-            };
-        }
-
-        function announcePresence() {
-            if (broadcastChannel && currentUser) {
-                broadcastChannel.postMessage({ type: 'USER_ONLINE', user: currentUser });
-            }
-        }
-
         /**
          * =====================================================================
-         * 4. SISTEMA DE CHAMADA DE VOZ & TRANSMISSÃO DE TELA (COM FALLBACK)
-         * Nunca rejeita a chamada se o usuário não tiver microfone!
+         * 5. CHAMADA DE VOZ & TRANSMISSÃO DE TELA P2P REAL (WEBRTC)
+         * Nunca rejeita a call se você não tiver microfone!
          * =====================================================================
          */
         let inCall = false;
@@ -1391,99 +1849,209 @@
         let localAudioStream = null;
         let screenStream = null;
         let isSharingScreen = false;
-        let simulatedScreenInterval = null;
         let callPartner = null;
+        let currentMediaCall = null;
+        let pendingIncomingCall = null;
+        let ringtoneInterval = null;
         let audioContext = null;
         let speakingInterval = null;
 
-        function openChatAndCall(friendId) {
-            openChatWithFriend(friendId);
+        function openChatAndCall(peerId) {
+            openChatWithFriend(peerId);
             startVoiceCall();
         }
 
-        function joinGeneralVoiceLobby() {
-            callPartner = {
-                id: 'lobby-3d',
-                username: 'Lobby Público 3D',
-                avatar: 'https://api.dicebear.com/7.x/bottts/svg?seed=NexusLobby&backgroundColor=23a559'
-            };
-            startVoiceCall(true);
+        // Captura microfone real OU cria trilha silenciosa para o WebRTC nunca falhar
+        async function getSafeOutgoingAudioStream() {
+            hasMicrophone = false;
+            try {
+                if (navigator.mediaDevices && navigator.mediaDevices.getUserMedia) {
+                    const stream = await navigator.mediaDevices.getUserMedia({ audio: true, video: false });
+                    hasMicrophone = true;
+                    isMuted = false;
+                    document.getElementById('mic-warning-banner').classList.add('hidden');
+                    setupAudioLevelDetector(stream);
+                    return stream;
+                }
+                throw new Error('Sem dispositivo de áudio');
+            } catch (err) {
+                // FALLBACK: Gera trilha de áudio silenciosa via Web Audio API para o WebRTC conectar normalmente
+                console.warn('Sem microfone detectado. Criando stream silencioso para Modo Ouvinte:', err);
+                hasMicrophone = false;
+                isMuted = true;
+                document.getElementById('mic-warning-banner').classList.remove('hidden');
+
+                const ctx = new (window.AudioContext || window.webkitAudioContext)();
+                const oscillator = ctx.createOscillator();
+                const gainNode = ctx.createGain();
+                gainNode.gain.value = 0; // Silêncio total
+                const dst = ctx.createMediaStreamDestination();
+                oscillator.connect(gainNode);
+                gainNode.connect(dst);
+                oscillator.start();
+                return dst.stream;
+            }
         }
 
-        async function startVoiceCall(isLobby = false) {
-            if (!isLobby && activeFriendId) {
-                callPartner = getFriends().find(f => f.id === activeFriendId);
-            }
-            if (!callPartner) {
-                callPartner = getFriends()[0] || defaultBots[0];
+        async function startVoiceCall() {
+            if (!activeFriendId) {
+                showToast('Selecione um amigo para ligar.', 'warning');
+                return;
             }
 
+            const partner = getFriends().find(f => f.peerId === activeFriendId);
+            if (!partner) return;
+
+            if (!onlinePeers[partner.peerId]) {
+                showToast(`${partner.username} está offline no momento. Peça para abrir o app!`, 'error');
+                return;
+            }
+
+            callPartner = partner;
+            localAudioStream = await getSafeOutgoingAudioStream();
+
+            // Inicia chamada WebRTC real para o peerId do amigo
+            const call = peer.call(partner.peerId, localAudioStream, {
+                metadata: {
+                    caller: {
+                        peerId: currentUser.peerId,
+                        username: currentUser.username,
+                        avatar: currentUser.avatar
+                    },
+                    isScreenShare: false
+                }
+            });
+
+            if (!call) {
+                showToast('Não foi possível iniciar a chamada P2P.', 'error');
+                return;
+            }
+
+            setupMediaCallEvents(call);
+            enterCallUI();
+            showToast(`Chamando ${partner.username}...`, 'info');
+        }
+
+        async function startCallWithScreenShare() {
+            await startVoiceCall();
+            if (inCall) {
+                await toggleScreenShare();
+            }
+        }
+
+        // Recebendo chamada de outro humano
+        function handleIncomingMediaCall(mediaConn) {
+            const meta = mediaConn.metadata || {};
+
+            // Se já estamos em call com essa pessoa e ela iniciou transmissão de tela
+            if (inCall && callPartner && callPartner.peerId === mediaConn.peer && meta.isScreenShare) {
+                mediaConn.answer(); // Atende stream de vídeo da tela automaticamente
+                mediaConn.on('stream', (remoteScreenStream) => {
+                    displayRemoteScreenStream(remoteScreenStream, callPartner.username);
+                });
+                return;
+            }
+
+            pendingIncomingCall = mediaConn;
+            const caller = meta.caller || getFriends().find(f => f.peerId === mediaConn.peer) || {
+                peerId: mediaConn.peer,
+                username: mediaConn.peer,
+                avatar: `https://api.dicebear.com/7.x/avataaars/svg?seed=${mediaConn.peer}`
+            };
+
+            callPartner = caller;
+            document.getElementById('incoming-caller-avatar').src = caller.avatar;
+            document.getElementById('incoming-caller-name').textContent = caller.username;
+            document.getElementById('incoming-call-modal').classList.remove('hidden');
+            startRingtone();
+        }
+
+        async function acceptIncomingCall() {
+            stopRingtone();
+            document.getElementById('incoming-call-modal').classList.add('hidden');
+            if (!pendingIncomingCall) return;
+
+            localAudioStream = await getSafeOutgoingAudioStream();
+            pendingIncomingCall.answer(localAudioStream);
+            setupMediaCallEvents(pendingIncomingCall);
+            pendingIncomingCall = null;
+
+            enterCallUI();
+            showToast(`Conectado com ${callPartner.username}!`, 'success');
+        }
+
+        function rejectIncomingCall() {
+            stopRingtone();
+            document.getElementById('incoming-call-modal').classList.add('hidden');
+            if (pendingIncomingCall) {
+                pendingIncomingCall.close();
+                pendingIncomingCall = null;
+            }
+            const conn = callPartner ? activeConnections[callPartner.peerId] : null;
+            if (conn && conn.open) {
+                conn.send({ type: 'CALL_ENDED' });
+            }
+        }
+
+        function setupMediaCallEvents(call) {
+            currentMediaCall = call;
+
+            call.on('stream', (remoteStream) => {
+                // Áudio remoto do amigo humano
+                const remoteAudio = document.getElementById('remote-audio');
+                remoteAudio.srcObject = remoteStream;
+                remoteAudio.muted = isDeafened;
+                remoteAudio.play().catch(() => {});
+
+                // Se a stream remota já vier com vídeo (tela compartilhada)
+                if (remoteStream.getVideoTracks().length > 0) {
+                    displayRemoteScreenStream(remoteStream, callPartner.username);
+                }
+            });
+
+            call.on('close', () => {
+                if (inCall) {
+                    leaveCall(false);
+                    showToast('Chamada encerrada.', 'info');
+                }
+            });
+        }
+
+        function enterCallUI() {
             inCall = true;
             document.getElementById('voice-call-stage').classList.remove('hidden');
             document.getElementById('voice-status-bar').classList.remove('hidden');
             document.getElementById('voice-channel-name').textContent = `Call com ${callPartner.username}`;
-
-            // Tentar capturar o microfone SEM BLOQUEAR caso falhe ou não exista
-            hasMicrophone = false;
-            try {
-                if (navigator.mediaDevices && navigator.mediaDevices.getUserMedia) {
-                    localAudioStream = await navigator.mediaDevices.getUserMedia({ audio: true, video: false });
-                    hasMicrophone = true;
-                    isMuted = false;
-                    document.getElementById('mic-warning-banner').classList.add('hidden');
-                    setupAudioLevelDetector(localAudioStream);
-                    showToast('Chamada conectada com microfone ativo!', 'success');
-                } else {
-                    throw new Error('API de mídia indisponível');
-                }
-            } catch (err) {
-                // FALLBACK INTELIGENTE: Entra na chamada mesmo sem microfone!
-                console.warn('Microfone não encontrado ou permissão negada. Entrando em Modo Ouvinte:', err);
-                hasMicrophone = false;
-                isMuted = true;
-                document.getElementById('mic-warning-banner').classList.remove('hidden');
-                showToast('Conectado à chamada em Modo Ouvinte (sem microfone).', 'warning');
-            }
-
             updateAudioButtonsUI();
             renderCallParticipants();
             playConnectionTone();
-
-            // Simular o amigo falando após 1.5s
-            setTimeout(() => {
-                if (inCall) simulateFriendSpeaking();
-            }, 1500);
         }
 
-        function startCallWithScreenShare() {
-            startVoiceCall().then(() => {
-                toggleScreenShare();
-            });
-        }
+        function leaveCall(notifyPartner = true) {
+            if (notifyPartner && callPartner && activeConnections[callPartner.peerId]) {
+                const conn = activeConnections[callPartner.peerId];
+                if (conn.open) conn.send({ type: 'CALL_ENDED' });
+            }
 
-        function leaveCall() {
             inCall = false;
+            if (currentMediaCall) {
+                currentMediaCall.close();
+                currentMediaCall = null;
+            }
             if (localAudioStream) {
                 localAudioStream.getTracks().forEach(t => t.stop());
                 localAudioStream = null;
             }
-            stopScreenShare();
+            stopScreenShare(false);
             if (speakingInterval) clearInterval(speakingInterval);
 
             document.getElementById('voice-call-stage').classList.add('hidden');
             document.getElementById('voice-status-bar').classList.add('hidden');
-            showToast('Chamada encerrada.', 'info');
         }
 
         function toggleMute() {
             if (!hasMicrophone) {
-                // Mesmo sem microfone físico, permite alternar estado visualmente ou avisa
-                isMuted = !isMuted;
-                updateAudioButtonsUI();
-                renderCallParticipants();
-                if (!isMuted) {
-                    showToast('Nenhum microfone físico detectado (Modo Simulação).', 'warning');
-                }
+                showToast('Nenhum microfone físico detectado (Você está em Modo Ouvinte).', 'warning');
                 return;
             }
 
@@ -1499,7 +2067,15 @@
 
         function toggleDeafen() {
             isDeafened = !isDeafened;
-            if (isDeafened) isMuted = true;
+            const remoteAudio = document.getElementById('remote-audio');
+            if (remoteAudio) remoteAudio.muted = isDeafened;
+
+            if (isDeafened && hasMicrophone) {
+                isMuted = true;
+                if (localAudioStream) {
+                    localAudioStream.getAudioTracks().forEach(t => t.enabled = false);
+                }
+            }
             updateAudioButtonsUI();
             renderCallParticipants();
         }
@@ -1526,7 +2102,6 @@
             }
         }
 
-        // Detector real de volume do microfone para animar borda verde
         function setupAudioLevelDetector(stream) {
             try {
                 audioContext = new (window.AudioContext || window.webkitAudioContext)();
@@ -1546,142 +2121,99 @@
                     const avg = dataArray.reduce((a, b) => a + b, 0) / dataArray.length;
                     setParticipantSpeaking('me', avg > 18);
                 }, 120);
-            } catch (e) {
-                console.warn('AudioContext não suportado:', e);
-            }
+            } catch (e) {}
         }
 
         function setParticipantSpeaking(who, isSpeaking) {
             const card = document.getElementById(`participant-card-${who}`);
             if (!card) return;
-            if (isSpeaking) {
-                card.classList.add('speaking-ring');
-            } else {
-                card.classList.remove('speaking-ring');
-            }
-        }
-
-        function simulateFriendSpeaking() {
-            if (!inCall) return;
-            setParticipantSpeaking('partner', true);
-            setTimeout(() => setParticipantSpeaking('partner', false), 2200);
+            if (isSpeaking) card.classList.add('speaking-ring');
+            else card.classList.remove('speaking-ring');
         }
 
         // =====================================================================
-        // TRANSMISSÃO DE TELA REAL (getDisplayMedia) + FALLBACK DEMONSTRATIVO
+        // TRANSMISSÃO DE TELA REAL VIA WEBRTC (SEM SIMULAÇÕES)
         // =====================================================================
         async function toggleScreenShare() {
             if (!inCall) {
                 await startVoiceCall();
+                if (!inCall) return;
             }
 
             if (isSharingScreen) {
-                stopScreenShare();
+                stopScreenShare(true);
                 return;
             }
 
-            const screenContainer = document.getElementById('screen-share-container');
-            const videoEl = document.getElementById('screen-video');
-            const simCanvas = document.getElementById('simulated-screen-canvas');
-
             try {
-                if (navigator.mediaDevices && navigator.mediaDevices.getDisplayMedia) {
-                    screenStream = await navigator.mediaDevices.getDisplayMedia({
-                        video: { cursor: 'always' },
-                        audio: true
-                    });
-
-                    videoEl.srcObject = screenStream;
-                    videoEl.classList.remove('hidden');
-                    simCanvas.classList.add('hidden');
-                    screenContainer.classList.remove('hidden');
-
-                    isSharingScreen = true;
-                    updateScreenShareButtons(true);
-                    showToast('Você está transmitindo sua tela ao vivo!', 'success');
-
-                    // Detectar quando o usuário clica em "Parar compartilhamento" na barra do navegador
-                    screenStream.getVideoTracks()[0].onended = () => {
-                        stopScreenShare();
-                    };
-                } else {
-                    throw new Error('getDisplayMedia indisponível');
+                if (!navigator.mediaDevices || !navigator.mediaDevices.getDisplayMedia) {
+                    showToast('Seu navegador não suporta captura de tela.', 'error');
+                    return;
                 }
+
+                screenStream = await navigator.mediaDevices.getDisplayMedia({
+                    video: { cursor: 'always' },
+                    audio: true
+                });
+
+                const screenContainer = document.getElementById('screen-share-container');
+                const videoEl = document.getElementById('screen-video');
+                videoEl.srcObject = screenStream;
+                videoEl.muted = true; // Evita eco da própria tela
+                document.getElementById('screen-sharer-label').textContent = `Tela de ${currentUser.username} (Você)`;
+                screenContainer.classList.remove('hidden');
+
+                // Envia o stream de vídeo da tela diretamente para o amigo conectado via PeerJS
+                if (callPartner && peer) {
+                    peer.call(callPartner.peerId, screenStream, {
+                        metadata: {
+                            caller: {
+                                peerId: currentUser.peerId,
+                                username: currentUser.username,
+                                avatar: currentUser.avatar
+                            },
+                            isScreenShare: true
+                        }
+                    });
+                }
+
+                isSharingScreen = true;
+                updateScreenShareButtons(true);
+                showToast('Transmitindo sua tela ao vivo para o amigo!', 'success');
+
+                screenStream.getVideoTracks()[0].onended = () => {
+                    stopScreenShare(true);
+                };
             } catch (err) {
-                // Fallback visual caso o navegador/sandbox bloqueie a janela nativa de captura
-                console.warn('Captura de tela nativa bloqueada/cancelada, ativando transmissão demonstrativa:', err);
-                startSimulatedScreenShare();
+                console.warn('Transmissão de tela cancelada pelo usuário:', err);
+                showToast('Compartilhamento de tela cancelado.', 'info');
             }
         }
 
-        function startSimulatedScreenShare() {
+        function displayRemoteScreenStream(remoteStream, sharerName) {
             const screenContainer = document.getElementById('screen-share-container');
             const videoEl = document.getElementById('screen-video');
-            const simCanvas = document.getElementById('simulated-screen-canvas');
-
-            videoEl.classList.add('hidden');
-            simCanvas.classList.remove('hidden');
+            videoEl.srcObject = remoteStream;
+            videoEl.muted = false;
+            document.getElementById('screen-sharer-label').textContent = `Tela de ${sharerName}`;
             screenContainer.classList.remove('hidden');
-
-            simCanvas.width = 800;
-            simCanvas.height = 450;
-            const ctx = simCanvas.getContext('2d');
-            let frame = 0;
-
-            simulatedScreenInterval = setInterval(() => {
-                frame++;
-                ctx.fillStyle = '#111214';
-                ctx.fillRect(0, 0, simCanvas.width, simCanvas.height);
-
-                // Grade Cyber 3D
-                ctx.strokeStyle = 'rgba(88, 101, 242, 0.25)';
-                ctx.lineWidth = 1;
-                for (let x = 0; x < simCanvas.width; x += 40) {
-                    ctx.beginPath();
-                    ctx.moveTo(x, 0);
-                    ctx.lineTo(x, simCanvas.height);
-                    ctx.stroke();
-                }
-                for (let y = 0; y < simCanvas.height; y += 40) {
-                    ctx.beginPath();
-                    ctx.moveTo(0, y);
-                    ctx.lineTo(simCanvas.width, y);
-                    ctx.stroke();
-                }
-
-                // Ondas de áudio / gameplay simulado
-                ctx.fillStyle = '#5865f2';
-                const pulse = Math.sin(frame * 0.08) * 18;
-                ctx.beginPath();
-                ctx.arc(400, 210, 65 + pulse, 0, Math.PI * 2);
-                ctx.fill();
-
-                ctx.fillStyle = '#ffffff';
-                ctx.font = 'bold 22px Inter, sans-serif';
-                ctx.textAlign = 'center';
-                ctx.fillText(`TRANSMISSÃO DE TELA — ${currentUser.username.toUpperCase()}`, 400, 325);
-                ctx.fillStyle = '#949ba4';
-                ctx.font = '14px Inter, sans-serif';
-                ctx.fillText('Modo Preview Ativo (Permita captura no navegador para transmitir sua tela real)', 400, 355);
-            }, 33);
-
-            isSharingScreen = true;
-            updateScreenShareButtons(true);
-            showToast('Transmissão de tela iniciada (Modo Preview)!', 'info');
+            showToast(`${sharerName} iniciou uma transmissão de tela!`, 'info');
         }
 
-        function stopScreenShare() {
+        function stopScreenShare(notifyPartner = true) {
             if (screenStream) {
                 screenStream.getTracks().forEach(t => t.stop());
                 screenStream = null;
             }
-            if (simulatedScreenInterval) {
-                clearInterval(simulatedScreenInterval);
-                simulatedScreenInterval = null;
-            }
             document.getElementById('screen-share-container').classList.add('hidden');
+            document.getElementById('screen-video').srcObject = null;
             isSharingScreen = false;
             updateScreenShareButtons(false);
+
+            if (notifyPartner && callPartner && activeConnections[callPartner.peerId]) {
+                const conn = activeConnections[callPartner.peerId];
+                if (conn.open) conn.send({ type: 'SCREEN_SHARE_STOPPED' });
+            }
         }
 
         function updateScreenShareButtons(active) {
@@ -1719,31 +2251,43 @@
                         ${isMuted ? '<span class="absolute -bottom-1 -right-1 w-6 h-6 rounded-full bg-discord-red text-white flex items-center justify-center text-xs shadow"><i class="fa-solid fa-microphone-slash"></i></span>' : ''}
                     </div>
                     <div class="mt-2.5 px-2.5 py-0.5 rounded bg-black/50 text-xs font-bold text-white truncate max-w-full">
-                        ${currentUser.username} (Você)
+                        ${escapeHTML(currentUser.username)} (Você)
                     </div>
                     ${!hasMicrophone ? '<span class="text-[10px] text-discord-yellow mt-1">Modo Ouvinte</span>' : ''}
                 </div>
 
-                <!-- Card do Amigo na Chamada -->
+                <!-- Card do Amigo Humano na Chamada -->
                 <div id="participant-card-partner" class="voice-card-3d relative w-48 sm:w-56 h-36 sm:h-40 bg-[#2b2d31] rounded-xl border-2 border-white/10 flex flex-col items-center justify-center p-4 shadow-xl">
                     <img src="${callPartner.avatar}" class="w-16 h-16 rounded-full object-cover shadow-lg border-2 border-discord-green">
                     <div class="mt-2.5 px-2.5 py-0.5 rounded bg-black/50 text-xs font-bold text-white truncate max-w-full">
-                        ${callPartner.username}
+                        ${escapeHTML(callPartner.username)}
                     </div>
-                    <span class="text-[10px] text-discord-green mt-1">Conectado</span>
+                    <span class="text-[10px] text-discord-green mt-1">Conectado P2P</span>
                 </div>
             `;
         }
 
-        // Efeito sonoro sutil estilo Discord ao entrar na chamada (Web Audio API)
+        function startRingtone() {
+            stopRingtone();
+            playConnectionTone();
+            ringtoneInterval = setInterval(playConnectionTone, 1800);
+        }
+
+        function stopRingtone() {
+            if (ringtoneInterval) {
+                clearInterval(ringtoneInterval);
+                ringtoneInterval = null;
+            }
+        }
+
         function playConnectionTone() {
             try {
                 const ctx = new (window.AudioContext || window.webkitAudioContext)();
                 const osc = ctx.createOscillator();
                 const gain = ctx.createGain();
                 osc.type = 'sine';
-                osc.frequency.setValueAtTime(523.25, ctx.currentTime); // C5
-                osc.frequency.exponentialRampToValueAtTime(783.99, ctx.currentTime + 0.14); // G5
+                osc.frequency.setValueAtTime(523.25, ctx.currentTime);
+                osc.frequency.exponentialRampToValueAtTime(783.99, ctx.currentTime + 0.14);
                 gain.gain.setValueAtTime(0.08, ctx.currentTime);
                 gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.25);
                 osc.connect(gain);
