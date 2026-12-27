@@ -1,221 +1,447 @@
 <!DOCTYPE html>
 <html lang="pt-BR">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>MediaPipe Hand + Gaze 3D Test</title>
-    <style>
-        body { margin: 0; overflow: hidden; font-family: sans-serif; }
-        #info {
-            position: absolute; top: 10px; left: 10px; color: white;
-            background: rgba(0,0,0,0.7); padding: 8px 12px; border-radius: 6px;
-            font-size: 14px; pointer-events: none; z-index: 100;
-        }
-        #video-preview {
-            position: absolute; bottom: 10px; right: 10px;
-            width: 240px; border: 2px solid #444; border-radius: 8px;
-            opacity: 0.8; z-index: 50;
-        }
-    </style>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no" />
+  <title>Eye & Hand 3D Controller - Dual Device</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Segoe UI', sans-serif; }
+    body { background: #0f172a; color: #f8fafc; overflow: hidden; }
+    
+    #setup-screen {
+      position: fixed; inset: 0; z-index: 100;
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+      background: radial-gradient(circle at center, #1e293b, #090d16);
+      padding: 20px; text-align: center;
+    }
+    .card {
+      background: rgba(30, 41, 59, 0.9); border: 1px solid #334155;
+      border-radius: 16px; padding: 24px; max-width: 440px; width: 100%;
+      box-shadow: 0 20px 40px rgba(0,0,0,0.5);
+    }
+    h1 { font-size: 1.4rem; margin-bottom: 8px; color: #38bdf8; }
+    p { font-size: 0.9rem; color: #94a3b8; margin-bottom: 20px; line-height: 1.4; }
+    .btn {
+      width: 100%; padding: 14px; margin: 8px 0; border: none; border-radius: 10px;
+      font-size: 1rem; font-weight: bold; cursor: pointer; transition: 0.2s;
+    }
+    .btn-pc { background: #2563eb; color: white; }
+    .btn-pc:hover { background: #1d4ed8; }
+    .btn-phone { background: #10b981; color: white; }
+    .btn-phone:hover { background: #059669; }
+    input {
+      width: 100%; padding: 12px; border-radius: 8px; border: 1px solid #475569;
+      background: #0f172a; color: white; font-size: 1.1rem; text-align: center;
+      text-transform: uppercase; letter-spacing: 3px; margin-bottom: 10px;
+    }
+
+    #pc-hud {
+      position: fixed; top: 15px; left: 15px; z-index: 20;
+      background: rgba(15, 23, 42, 0.8); padding: 14px 18px; border-radius: 12px;
+      border: 1px solid #334155; pointer-events: none; display: none;
+    }
+    #crosshair {
+      position: fixed; top: 50%; left: 50%; width: 18px; height: 18px;
+      border: 2px solid #38bdf8; border-radius: 50%; transform: translate(-50%, -50%);
+      pointer-events: none; z-index: 15; display: none; transition: 0.1s;
+    }
+    #crosshair.grabbing { background: #10b981; border-color: #10b981; transform: translate(-50%, -50%) scale(1.4); }
+
+    #phone-ui {
+      display: none; flex-direction: column; align-items: center; justify-content: space-between;
+      height: 100vh; padding: 16px; background: #020617;
+    }
+    .video-box {
+      position: relative; width: 100%; max-width: 420px; aspect-ratio: 4/3;
+      border-radius: 12px; overflow: hidden; border: 2px solid #334155; background: #000;
+    }
+    video, canvas#overlay {
+      position: absolute; top: 0; left: 0; width: 100%; height: 100%;
+      object-fit: cover; transform: scaleX(-1);
+    }
+    .metrics {
+      width: 100%; max-width: 420px; background: #1e293b; padding: 12px;
+      border-radius: 10px; font-size: 0.85rem; line-height: 1.5;
+    }
+    .badge { display: inline-block; padding: 3px 8px; border-radius: 6px; font-weight: bold; }
+    .ok { background: #065f46; color: #6ee7b7; }
+    .warn { background: #7f1d1d; color: #fca5a5; }
+  </style>
+
+  <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
 </head>
 <body>
-    <div id="info">✋ Mova a mão para controlar o braço | 👁️ Olhe para mover a câmera</div>
-    <video id="video-preview" autoplay muted playsinline></video>
 
-    <!-- Three.js e utilitários -->
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
-    <!-- MediaPipe Hands -->
-    <script src="https://cdn.jsdelivr.net/npm/@mediapipe/hands/hands.js" crossorigin="anonymous"></script>
-    <script src="https://cdn.jsdelivr.net/npm/@mediapipe/camera_utils/camera_utils.js" crossorigin="anonymous"></script>
-    <!-- MediaPipe Face Mesh -->
-    <script src="https://cdn.jsdelivr.net/npm/@mediapipe/face_mesh/face_mesh.js" crossorigin="anonymous"></script>
+  <div id="setup-screen">
+    <div class="card">
+      <h1>Eye & Hand 3D Tracker</h1>
+      <p>Abra este link no <b>Computador</b> (para o jogo 3D) e no <b>Celular</b> (deitado reto abaixo do monitor).</p>
+      
+      <button class="btn btn-pc" onclick="startPCMode()">Iniciar como TELA (PC)</button>
+      
+      <hr style="border-color: #334155; margin: 18px 0;">
+      
+      <input type="text" id="room-input" placeholder="CODIGO DA SALA" maxlength="5" />
+      <button class="btn btn-phone" onclick="startPhoneMode()">Iniciar como SENSOR (Celular)</button>
+      <p id="setup-status" style="margin-top: 10px; color: #fbbf24; margin-bottom: 0;"></p>
+    </div>
+  </div>
 
-    <script>
-        // --- 1. Configuração da Cena Three.js ---
-        const scene = new THREE.Scene();
-        scene.background = new THREE.Color(0x111122);
+  <div id="pc-hud">
+    <div>Sala: <b id="pc-room-code" style="color:#38bdf8; font-size:1.2rem;">----</b></div>
+    <div id="pc-conn-status" style="color:#fbbf24; margin-top:4px;">Aguardando celular...</div>
+    <div id="pc-debug" style="font-size:0.8rem; color:#94a3b8; margin-top:6px;">
+      Olhar: X=0.00 | Y=0.00<br>Mao: Nao detectada | Pinca: Aberta
+    </div>
+  </div>
+  <div id="crosshair"></div>
 
-        const camera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 0.1, 1000);
-        camera.position.set(0, 1.5, 4);
-        camera.lookAt(0, 1, 0);
+  <div id="phone-ui">
+    <div style="width:100%; max-width:420px; display:flex; justify-content:space-between; align-items:center;">
+      <span id="phone-status" class="badge warn">Conectando...</span>
+      <button onclick="calibrateCenter()" style="padding:8px 14px; border-radius:8px; border:none; background:#38bdf8; color:#0f172a; font-weight:bold;">
+        Calibrar Centro
+      </button>
+    </div>
 
-        const renderer = new THREE.WebGLRenderer({ antialias: true });
+    <div class="video-box">
+      <video id="webcam" autoplay playsinline muted></video>
+      <canvas id="overlay"></canvas>
+    </div>
+
+    <div class="metrics" id="phone-metrics">
+      Carregando modelos MediaPipe (Olhos + Maos)...
+    </div>
+  </div>
+
+  <script type="module">
+    import * as THREE from 'https://unpkg.com/three@0.160.0/build/three.module.js';
+    import { FilesetResolver, FaceLandmarker, HandLandmarker } from 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14';
+
+    let peer = null;
+    let conn = null;
+
+    const trackerState = {
+      lookX: 0,
+      lookY: 0,
+      symmetry: 1,
+      handDetected: false,
+      handX: 0,
+      handY: 0,
+      isPinching: false
+    };
+
+    window.startPCMode = function() {
+      const code = Math.random().toString(36).substring(2, 6).toUpperCase();
+      document.getElementById('setup-status').innerText = 'Criando sala...';
+
+      peer = new Peer('EYE3D-' + code);
+      peer.on('open', () => {
+        document.getElementById('setup-screen').style.display = 'none';
+        document.getElementById('pc-hud').style.display = 'block';
+        document.getElementById('crosshair').style.display = 'block';
+        document.getElementById('pc-room-code').innerText = code;
+        init3DWorld();
+      });
+
+      peer.on('connection', (connection) => {
+        conn = connection;
+        document.getElementById('pc-conn-status').innerText = 'Celular Conectado!';
+        document.getElementById('pc-conn-status').style.color = '#34d399';
+
+        conn.on('data', (data) => {
+          Object.assign(trackerState, data);
+        });
+      });
+
+      peer.on('error', (err) => {
+        document.getElementById('setup-status').innerText = 'Erro de rede: ' + err.type;
+      });
+    };
+
+    function init3DWorld() {
+      const scene = new THREE.Scene();
+      scene.background = new THREE.Color(0x0b1120);
+      scene.fog = new THREE.Fog(0x0b1120, 12, 45);
+
+      const camera = new THREE.PerspectiveCamera(65, window.innerWidth / window.innerHeight, 0.1, 100);
+      camera.position.set(0, 2.2, 6);
+
+      const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+      renderer.setSize(window.innerWidth, window.innerHeight);
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.5));
+      document.body.appendChild(renderer.domElement);
+
+      const ambient = new THREE.AmbientLight(0xffffff, 0.7);
+      const dirLight = new THREE.DirectionalLight(0x38bdf8, 1.2);
+      dirLight.position.set(5, 10, 7);
+      scene.add(ambient, dirLight);
+
+      const grid = new THREE.GridHelper(40, 40, 0x38bdf8, 0x1e293b);
+      scene.add(grid);
+
+      const floorGeo = new THREE.PlaneGeometry(40, 40);
+      const floorMat = new THREE.MeshBasicMaterial({ color: 0x0f172a });
+      const floor = new THREE.Mesh(floorGeo, floorMat);
+      floor.rotation.x = -Math.PI / 2;
+      floor.position.y = -0.01;
+      scene.add(floor);
+
+      const grabbables = [];
+      const geometries = [
+        new THREE.BoxGeometry(0.8, 0.8, 0.8),
+        new THREE.OctahedronGeometry(0.6),
+        new THREE.TorusGeometry(0.45, 0.18, 12, 24),
+        new THREE.ConeGeometry(0.55, 1, 16)
+      ];
+      const colors = [0xf43f5e, 0x10b981, 0xf59e0b, 0xa855f7, 0x06b6d4];
+
+      for (let i = 0; i < 14; i++) {
+        const mat = new THREE.MeshLambertMaterial({ color: colors[i % colors.length] });
+        const mesh = new THREE.Mesh(geometries[i % geometries.length], mat);
+        const angle = (i / 14) * Math.PI * 2;
+        const radius = 3.5 + (i % 3) * 2.2;
+        mesh.position.set(Math.cos(angle) * radius, 0.8, Math.sin(angle) * radius);
+        mesh.userData = { baseY: 0.8, grabbed: false };
+        scene.add(mesh);
+        grabbables.push(mesh);
+      }
+
+      const handCursor = new THREE.Mesh(
+        new THREE.SphereGeometry(0.18, 16, 16),
+        new THREE.MeshBasicMaterial({ color: 0x38bdf8, wireframe: true })
+      );
+      scene.add(handCursor);
+
+      const raycaster = new THREE.Raycaster();
+      let grabbedObject = null;
+      let currentYaw = 0;
+      let currentPitch = 0;
+
+      window.addEventListener('resize', () => {
+        camera.aspect = window.innerWidth / window.innerHeight;
+        camera.updateProjectionMatrix();
         renderer.setSize(window.innerWidth, window.innerHeight);
-        renderer.shadowMap.enabled = true;
-        document.body.appendChild(renderer.domElement);
+      });
 
-        // Luzes
-        scene.add(new THREE.AmbientLight(0x404060));
-        const dirLight = new THREE.DirectionalLight(0xffffff, 1);
-        dirLight.position.set(2, 5, 3);
-        scene.add(dirLight);
+      function animate() {
+        requestAnimationFrame(animate);
 
-        // Grid de teste (referência espacial)
-        const gridHelper = new THREE.GridHelper(10, 20, 0x888888, 0x444444);
-        scene.add(gridHelper);
+        const targetYaw = -trackerState.lookX * 1.4;
+        const targetPitch = trackerState.lookY * 0.65;
+        currentYaw += (targetYaw - currentYaw) * 0.08;
+        currentPitch += (targetPitch - currentPitch) * 0.08;
 
-        // --- 2. Braço Robótico 3D (modelo simples com hierarquia) ---
-        const armGroup = new THREE.Group();
-        scene.add(armGroup);
+        camera.rotation.order = 'YXZ';
+        camera.rotation.y = currentYaw;
+        camera.rotation.x = currentPitch;
 
-        // Base (ombro)
-        const baseGeo = new THREE.CylinderGeometry(0.3, 0.3, 0.4, 16);
-        const baseMat = new THREE.MeshStandardMaterial({ color: 0x3a6ea5 });
-        const base = new THREE.Mesh(baseGeo, baseMat);
-        base.position.y = 0.2;
-        armGroup.add(base);
+        const ndcX = trackerState.handDetected ? trackerState.handX : 0;
+        const ndcY = trackerState.handDetected ? trackerState.handY : 0;
 
-        // Braço superior (elbow joint)
-        const upperArmGeo = new THREE.BoxGeometry(0.25, 1.2, 0.25);
-        const upperArmMat = new THREE.MeshStandardMaterial({ color: 0x4f8fd1 });
-        const upperArm = new THREE.Mesh(upperArmGeo, upperArmMat);
-        upperArm.position.y = 0.6; // pivô no centro
-        upperArm.castShadow = true;
-        const upperArmPivot = new THREE.Group();
-        upperArmPivot.position.y = 0.4; // topo da base
-        upperArmPivot.add(upperArm);
-        armGroup.add(upperArmPivot);
+        raycaster.setFromCamera(new THREE.Vector2(ndcX, ndcY), camera);
+        const targetHandPos = new THREE.Vector3();
+        raycaster.ray.at(4.2, targetHandPos);
+        handCursor.position.lerp(targetHandPos, 0.25);
 
-        // Antebraço (wrist joint)
-        const forearmGeo = new THREE.BoxGeometry(0.2, 1.0, 0.2);
-        const forearmMat = new THREE.MeshStandardMaterial({ color: 0x6aa9e8 });
-        const forearm = new THREE.Mesh(forearmGeo, forearmMat);
-        forearm.position.y = 0.5;
-        forearm.castShadow = true;
-        const forearmPivot = new THREE.Group();
-        forearmPivot.position.y = 1.2; // final do braço superior
-        forearmPivot.add(forearm);
-        upperArmPivot.add(forearmPivot);
+        const crosshair = document.getElementById('crosshair');
+        crosshair.style.left = ((ndcX * 0.5 + 0.5) * window.innerWidth) + 'px';
+        crosshair.style.top = ((-ndcY * 0.5 + 0.5) * window.innerHeight) + 'px';
 
-        // Garra (dedos simplificados)
-        const gripperGroup = new THREE.Group();
-        gripperGroup.position.y = 1.0; // final do antebraço
-        forearmPivot.add(gripperGroup);
+        if (trackerState.isPinching && trackerState.handDetected) {
+          crosshair.classList.add('grabbing');
+          handCursor.material.color.setHex(0x10b981);
 
-        const fingerGeo = new THREE.BoxGeometry(0.08, 0.3, 0.08);
-        const fingerMat = new THREE.MeshStandardMaterial({ color: 0xffaa33 });
-        for (let i = 0; i < 3; i++) {
-            const finger = new THREE.Mesh(fingerGeo, fingerMat);
-            finger.position.set((i - 1) * 0.15, 0.15, 0);
-            finger.rotation.z = (i - 1) * 0.3;
-            gripperGroup.add(finger);
-        }
-
-        // --- 3. MediaPipe Hands (rastreamento da mão) ---
-        const videoElement = document.getElementById('video-preview');
-        const hands = new Hands({ locateFile: (file) => {
-            return `https://cdn.jsdelivr.net/npm/@mediapipe/hands/${file}`;
-        }});
-        hands.setOptions({
-            maxNumHands: 1,
-            modelComplexity: 1,
-            minDetectionConfidence: 0.7,
-            minTrackingConfidence: 0.7
-        });
-        hands.onResults(onHandResults);
-
-        const cameraUtils = new Camera(videoElement, {
-            onFrame: async () => { await hands.send({ image: videoElement }); },
-            width: 640,
-            height: 480
-        });
-        cameraUtils.start();
-
-        // Variáveis de controle do braço
-        let baseRotation = 0;
-        let elbowAngle = 0;
-        let gripperOpen = 0.2;
-
-        function onHandResults(results) {
-            if (results.multiHandLandmarks && results.multiHandLandmarks.length > 0) {
-                const landmarks = results.multiHandLandmarks[0];
-                // Ponto 0 = pulso, 5 = base do indicador, 9 = base do médio, etc.
-                // Mapeamento simples: posição X do pulso → rotação da base; posição Y → ângulo do cotovelo
-                const wrist = landmarks[0];
-                const indexMcp = landmarks[5];
-                const middleMcp = landmarks[9];
-
-                // Normaliza X (0..1) para rotação da base (-0.8 a 0.8 rad)
-                baseRotation = (wrist.x - 0.5) * 1.6;
-                // Distância entre pulso e base do indicador → ângulo do cotovelo
-                const dist = Math.hypot(indexMcp.x - wrist.x, indexMcp.y - wrist.y);
-                elbowAngle = THREE.MathUtils.clamp(dist * 2.5, 0.2, 1.2);
-
-                // Abertura da garra baseada na distância entre polegar (4) e indicador (8)
-                const thumbTip = landmarks[4];
-                const indexTip = landmarks[8];
-                const pinchDist = Math.hypot(thumbTip.x - indexTip.x, thumbTip.y - indexTip.y);
-                gripperOpen = THREE.MathUtils.clamp(pinchDist * 3, 0.1, 0.6);
+          if (!grabbedObject) {
+            const hits = raycaster.intersectObjects(grabbables);
+            if (hits.length > 0) {
+              grabbedObject = hits[0].object;
             }
+          }
+          if (grabbedObject) {
+            grabbedObject.position.lerp(handCursor.position, 0.3);
+            grabbedObject.rotation.y += 0.05;
+          }
+        } else {
+          crosshair.classList.remove('grabbing');
+          handCursor.material.color.setHex(0x38bdf8);
+          if (grabbedObject) {
+            grabbedObject.position.y = Math.max(0.6, grabbedObject.position.y);
+            grabbedObject = null;
+          }
         }
 
-        // --- 4. MediaPipe Face Mesh (eye tracking) ---
-        const faceMesh = new FaceMesh({ locateFile: (file) => {
-            return `https://cdn.jsdelivr.net/npm/@mediapipe/face_mesh/${file}`;
-        }});
-        faceMesh.setOptions({
-            maxNumFaces: 1,
-            refineLandmarks: true, // habilita íris
-            minDetectionConfidence: 0.5,
-            minTrackingConfidence: 0.5
+        const time = performance.now() * 0.002;
+        grabbables.forEach((obj, idx) => {
+          if (obj !== grabbedObject) {
+            obj.rotation.y += 0.01;
+            obj.position.y = obj.userData.baseY + Math.sin(time + idx) * 0.1;
+          }
         });
-        faceMesh.onResults(onFaceResults);
 
-        const cameraUtilsFace = new Camera(videoElement, {
-            onFrame: async () => { await faceMesh.send({ image: videoElement }); },
-            width: 640,
-            height: 480
+        document.getElementById('pc-debug').innerHTML =
+          `Olhar: X=${trackerState.lookX.toFixed(2)} | Y=${trackerState.lookY.toFixed(2)} (Simetria: ${(trackerState.symmetry * 100).toFixed(0)}%)<br>` +
+          `Mao: ${trackerState.handDetected ? 'Ativa' : 'Fora'} | Pinca: ${trackerState.isPinching ? 'AGARRANDO' : 'Aberta'}`;
+
+        renderer.render(scene, camera);
+      }
+      animate();
+    }
+
+    let calibOffsetX = 0;
+    let calibOffsetY = 0;
+    let lastRawX = 0;
+    let lastRawY = 0;
+
+    window.calibrateCenter = function() {
+      calibOffsetX = lastRawX;
+      calibOffsetY = lastRawY;
+    };
+
+    window.startPhoneMode = async function() {
+      const code = document.getElementById('room-input').value.trim().toUpperCase();
+      if (code.length < 4) {
+        document.getElementById('setup-status').innerText = 'Digite o codigo de 4 letras exibido no PC.';
+        return;
+      }
+
+      document.getElementById('setup-screen').style.display = 'none';
+      document.getElementById('phone-ui').style.display = 'flex';
+
+      peer = new Peer();
+      peer.on('open', () => {
+        conn = peer.connect('EYE3D-' + code);
+        conn.on('open', () => {
+          const st = document.getElementById('phone-status');
+          st.innerText = 'Conectado ao PC';
+          st.className = 'badge ok';
         });
-        cameraUtilsFace.start();
+      });
 
-        let gazeOffsetX = 0;
-        let gazeOffsetY = 0;
+      await initMediaPipe();
+    };
 
-        function onFaceResults(results) {
-            if (results.multiFaceLandmarks && results.multiFaceLandmarks.length > 0) {
-                const landmarks = results.multiFaceLandmarks[0];
-                // Íris direita (468) e esquerda (473)
-                const rightIris = landmarks[468];
-                const leftIris = landmarks[473];
-                // Média da posição da íris (normalizada 0..1)
-                const avgX = (rightIris.x + leftIris.x) / 2;
-                const avgY = (rightIris.y + leftIris.y) / 2;
-                // Mapeia para deslocamento da câmera (-0.5 a 0.5)
-                gazeOffsetX = (avgX - 0.5) * 1.0;
-                gazeOffsetY = (avgY - 0.5) * -1.0; // inverte Y para olhar para cima/baixo
-            }
+    async function initMediaPipe() {
+      const vision = await FilesetResolver.forVisionTasks(
+        'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/wasm'
+      );
+
+      const faceLandmarker = await FaceLandmarker.createFromOptions(vision, {
+        baseOptions: {
+          modelAssetPath: 'https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task',
+          delegate: 'GPU'
+        },
+        runningMode: 'VIDEO',
+        numFaces: 1
+      });
+
+      const handLandmarker = await HandLandmarker.createFromOptions(vision, {
+        baseOptions: {
+          modelAssetPath: 'https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task',
+          delegate: 'GPU'
+        },
+        runningMode: 'VIDEO',
+        numHands: 1
+      });
+
+      const video = document.getElementById('webcam');
+      const canvas = document.getElementById('overlay');
+      const ctx = canvas.getContext('2d');
+
+      const stream = await navigator.mediaDevices.getUserMedia({
+        video: { facingMode: 'user', width: { ideal: 640 }, height: { ideal: 480 } },
+        audio: false
+      });
+      video.srcObject = stream;
+      await video.play();
+
+      canvas.width = video.videoWidth;
+      canvas.height = video.videoHeight;
+
+      let lastVideoTime = -1;
+
+      function detectLoop() {
+        requestAnimationFrame(detectLoop);
+        if (video.currentTime === lastVideoTime) return;
+        lastVideoTime = video.currentTime;
+
+        const now = performance.now();
+        const faceRes = faceLandmarker.detectForVideo(video, now);
+        const handRes = handLandmarker.detectForVideo(video, now);
+
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+        let lookX = 0, lookY = 0, symmetry = 0;
+
+        if (faceRes.faceLandmarks && faceRes.faceLandmarks.length > 0) {
+          const lm = faceRes.faceLandmarks[0];
+
+          const leftIris = lm[468];
+          const rightIris = lm[473];
+
+          const leftEyeRatioX = (leftIris.x - lm[33].x) / (lm[133].x - lm[33].x + 1e-5);
+          const rightEyeRatioX = (rightIris.x - lm[362].x) / (lm[263].x - lm[362].x + 1e-5);
+
+          const eyeDiff = Math.abs(leftEyeRatioX - rightEyeRatioX);
+          symmetry = Math.max(0, Math.min(1, 1 - eyeDiff * 3));
+
+          const avgEyeX = ((leftEyeRatioX + rightEyeRatioX) / 2 - 0.5) * -2.8;
+          const headYaw = ((lm[1].x - (lm[234].x + lm[454].x) / 2) / (lm[454].x - lm[234].x + 1e-5)) * -2.2;
+
+          const leftEyeRatioY = (leftIris.y - lm[159].y) / (lm[145].y - lm[159].y + 1e-5);
+          const rightEyeRatioY = (rightIris.y - lm[386].y) / (lm[374].y - lm[386].y + 1e-5);
+          const avgEyeY = (0.5 - (leftEyeRatioY + rightEyeRatioY) / 2) * 3.0;
+
+          lastRawX = avgEyeX * 0.65 + headYaw * 0.35;
+          lastRawY = avgEyeY;
+
+          lookX = Math.max(-1, Math.min(1, lastRawX - calibOffsetX));
+          lookY = Math.max(-1, Math.min(1, lastRawY - calibOffsetY));
+
+          ctx.fillStyle = '#38bdf8';
+          [leftIris, rightIris].forEach(pt => {
+            ctx.beginPath();
+            ctx.arc(pt.x * canvas.width, pt.y * canvas.height, 4, 0, Math.PI * 2);
+            ctx.fill();
+          });
         }
 
-        // --- 5. Loop de Animação e Atualização ---
-        function animate() {
-            requestAnimationFrame(animate);
+        let handDetected = false;
+        let handX = 0, handY = 0, isPinching = false;
 
-            // Aplica rotações do braço
-            upperArmPivot.rotation.z = baseRotation * 0.5; // inclinação lateral
-            upperArmPivot.rotation.x = elbowAngle * 0.3;   // inclinação frontal
-            forearmPivot.rotation.x = elbowAngle * 0.8;
-            gripperGroup.children.forEach((finger, i) => {
-                finger.rotation.z = (i - 1) * gripperOpen;
-            });
+        if (handRes.landmarks && handRes.landmarks.length > 0) {
+          handDetected = true;
+          const h = handRes.landmarks[0];
 
-            // Move a câmera com base no olhar (suavizado)
-            const targetCamX = gazeOffsetX * 2.0;
-            const targetCamY = 1.5 + gazeOffsetY * 1.5;
-            camera.position.x += (targetCamX - camera.position.x) * 0.1;
-            camera.position.y += (targetCamY - camera.position.y) * 0.1;
-            camera.lookAt(0, 1, 0); // mantém o foco no centro da cena
+          const thumbTip = h[4];
+          const indexTip = h[8];
+          const palm = h[9];
 
-            renderer.render(scene, camera);
+          const pinchDist = Math.hypot(thumbTip.x - indexTip.x, thumbTip.y - indexTip.y);
+          isPinching = pinchDist < 0.065;
+
+          handX = (0.5 - palm.x) * 2.2;
+          handY = (0.5 - palm.y) * 2.2;
+
+          ctx.fillStyle = isPinching ? '#10b981' : '#f43f5e';
+          [thumbTip, indexTip, palm].forEach(pt => {
+            ctx.beginPath();
+            ctx.arc(pt.x * canvas.width, pt.y * canvas.height, 7, 0, Math.PI * 2);
+            ctx.fill();
+          });
         }
 
-        animate();
+        document.getElementById('phone-metrics').innerHTML =
+          `<b>Olhar:</b> X: ${lookX.toFixed(2)} | Y: ${lookY.toFixed(2)} | <b>Simetria:</b> ${(symmetry * 100).toFixed(0)}%<br>` +
+          `<b>Mao:</b> ${handDetected ? (isPinching ? 'Pinca (Agarrando)' : 'Aberta') : 'Passe a mao acima do celular'}`;
 
-        // Ajuste de resize
-        window.addEventListener('resize', () => {
-            camera.aspect = window.innerWidth / window.innerHeight;
-            camera.updateProjectionMatrix();
-            renderer.setSize(window.innerWidth, window.innerHeight);
-        });
-    </script>
+        if (conn && conn.open) {
+          conn.send({ lookX, lookY, symmetry, handDetected, handX, handY, isPinching });
+        }
+      }
+
+      detectLoop();
+    }
+  </script>
 </body>
 </html>
