@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no" />
-  <title>Quest 3S Hand & Eye Tracking 3D</title>
+  <title>Quest 3S Hand & Eye Tracking 3D (USB + Wi-Fi)</title>
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Segoe UI', system-ui, sans-serif; }
     body { background: #070b14; color: #f8fafc; overflow: hidden; }
@@ -12,35 +12,50 @@
       position: fixed; inset: 0; z-index: 100;
       display: flex; flex-direction: column; align-items: center; justify-content: center;
       background: radial-gradient(circle at center, #111827, #030712);
-      padding: 20px; text-align: center;
+      padding: 20px; text-align: center; overflow-y: auto;
     }
     .card {
-      background: rgba(17, 24, 39, 0.92); border: 1px solid #1f2937;
-      border-radius: 20px; padding: 28px; max-width: 440px; width: 100%;
+      background: rgba(17, 24, 39, 0.94); border: 1px solid #1f2937;
+      border-radius: 20px; padding: 24px; max-width: 480px; width: 100%;
       box-shadow: 0 25px 50px rgba(0,0,0,0.65);
     }
-    h1 { font-size: 1.4rem; margin-bottom: 8px; color: #60a5fa; letter-spacing: 0.5px; }
-    p { font-size: 0.9rem; color: #9ca3af; margin-bottom: 20px; line-height: 1.4; }
-    .btn {
-      width: 100%; padding: 14px; margin: 8px 0; border: none; border-radius: 12px;
-      font-size: 1rem; font-weight: 600; cursor: pointer; transition: 0.2s;
+    h1 { font-size: 1.35rem; margin-bottom: 6px; color: #60a5fa; }
+    p { font-size: 0.86rem; color: #9ca3af; margin-bottom: 14px; line-height: 1.4; }
+    .section-box {
+      background: #0b1120; border: 1px solid #1e293b; border-radius: 14px;
+      padding: 14px; margin-bottom: 14px; text-align: left;
     }
+    .section-title {
+      font-size: 0.82rem; font-weight: bold; text-transform: uppercase;
+      letter-spacing: 0.8px; color: #38bdf8; margin-bottom: 8px;
+    }
+    .btn {
+      width: 100%; padding: 12px; margin: 5px 0; border: none; border-radius: 10px;
+      font-size: 0.95rem; font-weight: 600; cursor: pointer; transition: 0.15s;
+    }
+    .btn-usb { background: #0284c7; color: white; }
+    .btn-usb:hover { background: #0369a1; }
     .btn-pc { background: #2563eb; color: white; }
     .btn-pc:hover { background: #1d4ed8; }
     .btn-phone { background: #059669; color: white; }
     .btn-phone:hover { background: #047857; }
     input {
-      width: 100%; padding: 12px; border-radius: 10px; border: 1px solid #374151;
-      background: #030712; color: white; font-size: 1.15rem; text-align: center;
-      text-transform: uppercase; letter-spacing: 4px; margin-bottom: 10px;
+      width: 100%; padding: 10px; border-radius: 8px; border: 1px solid #374151;
+      background: #030712; color: white; font-size: 1.05rem; text-align: center;
+      text-transform: uppercase; letter-spacing: 3px; margin-bottom: 6px;
+    }
+    code.adb-cmd {
+      display: block; background: #020617; color: #34d399; padding: 8px 10px;
+      border-radius: 8px; font-family: monospace; font-size: 0.82rem;
+      margin: 8px 0; border: 1px solid #1e293b; user-select: all;
     }
 
     /* HUD do PC */
     #pc-hud {
       position: fixed; top: 16px; left: 16px; z-index: 20;
-      background: rgba(10, 15, 28, 0.85); backdrop-filter: blur(8px);
+      background: rgba(10, 15, 28, 0.88); backdrop-filter: blur(8px);
       padding: 16px; border-radius: 14px; border: 1px solid #1e293b;
-      display: none; min-width: 270px;
+      display: none; min-width: 280px;
     }
     .control-group {
       margin-top: 12px; padding-top: 12px; border-top: 1px solid #1e293b;
@@ -62,24 +77,23 @@
     }
     .btn-calib:hover { background: #0369a1; }
 
-    /* Tela Minimalista do Celular (SEM CAMERA VISIVEL) */
+    /* Tela Minimalista do Celular */
     #phone-ui {
       display: none; flex-direction: column; align-items: center; justify-content: center;
       height: 100vh; padding: 24px; background: #030712; text-align: center;
     }
     .sensor-card {
       background: #0f172a; border: 1px solid #1e293b; border-radius: 20px;
-      padding: 28px 22px; width: 100%; max-width: 400px;
+      padding: 26px 20px; width: 100%; max-width: 400px;
     }
     .pulse-dot {
-      width: 14px; height: 14px; border-radius: 50%; background: #10b981;
-      display: inline-block; margin-right: 8px; box-shadow: 0 0 12px #10b981;
+      width: 12px; height: 12px; border-radius: 50%; background: #10b981;
+      display: inline-block; margin-right: 8px; box-shadow: 0 0 10px #10b981;
     }
     .metrics-box {
-      margin-top: 18px; background: #020617; padding: 14px; border-radius: 12px;
-      font-size: 0.85rem; color: #94a3b8; line-height: 1.6; border: 1px solid #1e293b;
+      margin-top: 16px; background: #020617; padding: 14px; border-radius: 12px;
+      font-size: 0.84rem; color: #94a3b8; line-height: 1.6; border: 1px solid #1e293b;
     }
-    /* Video oculto fora da tela para processamento silencioso */
     #webcam-hidden {
       position: fixed; width: 1px; height: 1px; opacity: 0; pointer-events: none;
     }
@@ -93,22 +107,42 @@
   <div id="setup-screen">
     <div class="card">
       <h1>Horizon Hand & Eye 3D</h1>
-      <p>Ambiente 3D estilo Quest 3S. A camera funciona em segundo plano sem exibir video na tela.</p>
+      <p>Escolha o modo de conexao de baixa latencia (USB recomendado para zero lag).</p>
       
-      <button class="btn btn-pc" onclick="startPCMode()">Iniciar como TELA (PC)</button>
-      
-      <hr style="border-color: #1f2937; margin: 18px 0;">
-      
-      <input type="text" id="room-input" placeholder="CODIGO" maxlength="5" />
-      <button class="btn btn-phone" onclick="startPhoneMode()">Iniciar como SENSOR (Celular)</button>
-      <p id="setup-status" style="margin-top: 10px; color: #fbbf24; margin-bottom: 0;"></p>
+      <!-- OPCAO 1: CABO USB (ADB) -->
+      <div class="section-box">
+        <div class="section-title">Modo 1: Cabo USB (Zero Lag / Sem Internet)</div>
+        <p style="font-size:0.8rem; margin-bottom:6px;">
+          1. Ligue a <b>Depuracao USB</b> no Android, conecte o cabo no PC e rode no terminal:
+        </p>
+        <code class="adb-cmd">adb reverse tcp:9000 tcp:9000</code>
+        <p style="font-size:0.8rem; margin-bottom:8px;">
+          2. Inicie o servidor USB local ou abra o modo USB abaixo:
+        </p>
+        <div style="display:flex; gap:8px;">
+          <button class="btn btn-usb" onclick="startUSBPCMode()">PC (USB)</button>
+          <button class="btn btn-phone" onclick="startUSBPhoneMode()">Celular (USB)</button>
+        </div>
+      </div>
+
+      <!-- OPCAO 2: REDE LOCAL / WI-FI (WEBRTC) -->
+      <div class="section-box" style="margin-bottom:0;">
+        <div class="section-title">Modo 2: Rede Direta (WebRTC)</div>
+        <button class="btn btn-pc" onclick="startPCMode()">Iniciar como TELA (PC)</button>
+        <div style="display:flex; gap:8px; margin-top:8px;">
+          <input type="text" id="room-input" placeholder="CODIGO" maxlength="5" style="margin-bottom:0; width:45%;" />
+          <button class="btn btn-phone" onclick="startPhoneMode()" style="margin:0; width:55%;">Celular (Sensor)</button>
+        </div>
+      </div>
+
+      <p id="setup-status" style="margin-top: 12px; color: #fbbf24; margin-bottom: 0; font-size:0.85rem;"></p>
     </div>
   </div>
 
   <!-- HUD DO PC -->
   <div id="pc-hud">
     <div style="display:flex; justify-content:space-between; align-items:center;">
-      <span>Sala: <b id="pc-room-code" style="color:#60a5fa; font-size:1.2rem;">----</b></span>
+      <span>Conexao: <b id="pc-room-code" style="color:#60a5fa; font-size:1.05rem;">----</b></span>
       <span id="pc-conn-status" style="font-size:0.8rem; color:#fbbf24;">Aguardando...</span>
     </div>
 
@@ -128,14 +162,14 @@
     </div>
   </div>
 
-  <!-- TELA DO CELULAR (SEM EXIBIR CAMERA) -->
+  <!-- TELA DO CELULAR -->
   <div id="phone-ui">
     <div class="sensor-card">
-      <div style="font-size:1.1rem; font-weight:bold; color:#f8fafc; margin-bottom:6px;">
-        <span class="pulse-dot"></span>Sensor Ativo (Tela Escura)
+      <div style="font-size:1.05rem; font-weight:bold; color:#f8fafc; margin-bottom:6px;">
+        <span class="pulse-dot"></span><span id="phone-mode-title">Sensor Ativo</span>
       </div>
       <p style="font-size:0.82rem; margin-bottom:14px;">
-        Deixe o celular deitado reto abaixo do monitor. O video esta oculto para economizar bateria e GPU.
+        Deixe o celular deitado reto abaixo do monitor. Camera oculta para maxima fluidez.
       </p>
       <button onclick="calibrateCenter()" style="width:100%; padding:12px; border-radius:10px; border:none; background:#2563eb; color:white; font-weight:bold; font-size:0.95rem;">
         Calibrar Centro do Monitor
@@ -153,7 +187,9 @@
 
     let peer = null;
     let conn = null;
-    let cameraControlMode = 'EYE'; // 'EYE', 'LEFT_HAND', 'RIGHT_HAND'
+    let usbSocket = null;
+    let usbChannel = null;
+    let cameraControlMode = 'EYE';
 
     const trackerState = {
       lookX: 0,
@@ -173,10 +209,76 @@
     };
 
     window.requestRemoteCalibration = function() {
-      if (conn && conn.open) {
-        conn.send({ cmd: 'CALIBRATE' });
-      }
+      const payload = JSON.stringify({ cmd: 'CALIBRATE' });
+      if (conn && conn.open) conn.send({ cmd: 'CALIBRATE' });
+      if (usbSocket && usbSocket.readyState === WebSocket.OPEN) usbSocket.send(payload);
+      if (usbChannel) usbChannel.postMessage({ cmd: 'CALIBRATE' });
     };
+
+    // =========================================================
+    // CONEXAO VIA CABO USB (ADB REVERSE WEBSOCKET + BROADCAST)
+    // =========================================================
+    window.startUSBPCMode = function() {
+      document.getElementById('setup-screen').style.display = 'none';
+      document.getElementById('pc-hud').style.display = 'block';
+      document.getElementById('pc-room-code').innerText = 'USB-9000';
+      init3DWorld();
+
+      // Canal local caso rode ambos no mesmo host via adb forward
+      usbChannel = new BroadcastChannel('horizon_usb_bridge');
+      usbChannel.onmessage = (ev) => {
+        if (ev.data && ev.data.hands) {
+          document.getElementById('pc-conn-status').innerText = 'USB Conectado';
+          document.getElementById('pc-conn-status').style.color = '#34d399';
+          Object.assign(trackerState, ev.data);
+        }
+      };
+
+      // Conecta ao WebSocket local na porta 9000 (tunelado pelo cabo USB via adb reverse)
+      connectUSBWebSocket('PC');
+    };
+
+    window.startUSBPhoneMode = async function() {
+      document.getElementById('setup-screen').style.display = 'none';
+      document.getElementById('phone-ui').style.display = 'flex';
+      document.getElementById('phone-mode-title').innerText = 'Sensor USB (Porta 9000)';
+
+      usbChannel = new BroadcastChannel('horizon_usb_bridge');
+      usbChannel.onmessage = (ev) => {
+        if (ev.data && ev.data.cmd === 'CALIBRATE') window.calibrateCenter();
+      };
+
+      connectUSBWebSocket('PHONE');
+      await initMediaPipe();
+    };
+
+    function connectUSBWebSocket(role) {
+      try {
+        usbSocket = new WebSocket('ws://127.0.0.1:9000');
+        usbSocket.onopen = () => {
+          if (role === 'PC') {
+            document.getElementById('pc-conn-status').innerText = 'USB Ativo (0ms)';
+            document.getElementById('pc-conn-status').style.color = '#34d399';
+          } else {
+            document.getElementById('phone-mode-title').innerText = 'USB Conectado ao PC';
+          }
+        };
+        usbSocket.onmessage = async (event) => {
+          const text = event.data instanceof Blob ? await event.data.text() : event.data;
+          const data = JSON.parse(text);
+          if (role === 'PC' && data.hands) {
+            Object.assign(trackerState, data);
+          } else if (role === 'PHONE' && data.cmd === 'CALIBRATE') {
+            window.calibrateCenter();
+          }
+        };
+        usbSocket.onerror = () => {
+          if (role === 'PC') {
+            document.getElementById('pc-conn-status').innerText = 'Aguardando ponte ws:9000...';
+          }
+        };
+      } catch (e) {}
+    }
 
     // =========================================================
     // CONSTRUTOR DE MAO ESTILO META QUEST 3S (HORIZON OS)
@@ -184,7 +286,6 @@
     function createHorizonHand(scene) {
       const group = new THREE.Group();
 
-      // Material semi-transparente azulado estilo Horizon OS
       const skinMat = new THREE.MeshPhysicalMaterial({
         color: 0x60a5fa,
         emissive: 0x1d4ed8,
@@ -205,7 +306,6 @@
         color: 0x38bdf8
       });
 
-      // 21 articulacoes (esferas)
       const joints = [];
       for (let i = 0; i < 21; i++) {
         const isTip = (i === 4 || i === 8 || i === 12 || i === 16 || i === 20);
@@ -218,14 +318,13 @@
         joints.push(mesh);
       }
 
-      // Conexoes osseos/falanges (capsulas/cilindros)
       const connections = [
-        [0,1],[1,2],[2,3],[3,4],       // Polegar
-        [0,5],[5,6],[6,7],[7,8],       // Indicador
-        [5,9],[9,10],[10,11],[11,12],  // Medio
-        [9,13],[13,14],[14,15],[15,16],// Anelar
-        [13,17],[17,18],[18,19],[19,20],// Mindinho
-        [0,17]                         // Base da palma
+        [0,1],[1,2],[2,3],[3,4],
+        [0,5],[5,6],[6,7],[7,8],
+        [5,9],[9,10],[10,11],[11,12],
+        [9,13],[13,14],[14,15],[15,16],
+        [13,17],[17,18],[18,19],[19,20],
+        [0,17]
       ];
 
       const bones = connections.map(() => {
@@ -237,14 +336,12 @@
         return mesh;
       });
 
-      // Malha central da palma para dar volume estilo Quest
       const palmMesh = new THREE.Mesh(
         new THREE.BoxGeometry(0.16, 0.16, 0.045),
         skinMat
       );
       group.add(palmMesh);
 
-      // Feixe de raio estilo Horizon OS (apontador sutil)
       const rayGeo = new THREE.BufferGeometry().setFromPoints([
         new THREE.Vector3(0, 0, 0),
         new THREE.Vector3(0, 0, -2.5)
@@ -270,12 +367,6 @@
       handObj.group.visible = true;
       const lm = handData.landmarks;
 
-      // Posicao base da mao no espaco relativo a camera
-      const wrist = lm[0];
-      const baseX = (0.5 - wrist.x) * 2.2;
-      const baseY = (0.5 - wrist.y) * 1.6 - 0.15;
-      const baseZ = -1.35 - (wrist.z * 1.5);
-
       const camForward = new THREE.Vector3(0, 0, -1).applyQuaternion(camera.quaternion);
       const camRight = new THREE.Vector3(1, 0, 0).applyQuaternion(camera.quaternion);
       const camUp = new THREE.Vector3(0, 1, 0).applyQuaternion(camera.quaternion);
@@ -291,12 +382,10 @@
           .addScaledVector(camForward, -dz);
       });
 
-      // Atualiza articulacoes
       for (let i = 0; i < 21; i++) {
         handObj.joints[i].position.copy(worldPositions[i]);
       }
 
-      // Atualiza falanges
       handObj.connections.forEach(([a, b], idx) => {
         const start = worldPositions[a];
         const end = worldPositions[b];
@@ -306,17 +395,14 @@
         bone.scale.set(1, 1, start.distanceTo(end));
       });
 
-      // Atualiza centro da palma
       const palmCenter = worldPositions[0].clone().lerp(worldPositions[9], 0.5);
       handObj.palmMesh.position.copy(palmCenter);
       handObj.palmMesh.lookAt(worldPositions[9]);
 
-      // Atualiza raio da ponta do indicador
       handObj.rayLine.position.copy(worldPositions[8]);
       const indexDir = worldPositions[8].clone().sub(worldPositions[6]).normalize();
       handObj.rayLine.lookAt(worldPositions[8].clone().add(indexDir));
 
-      // Feedback visual de pinca (brilho ciano/verde Horizon OS)
       if (handData.pinching) {
         handObj.skinMat.emissive.setHex(0x10b981);
         handObj.skinMat.emissiveIntensity = 0.7;
@@ -329,12 +415,11 @@
         handObj.joints[8].material.color.setHex(0x38bdf8);
       }
 
-      // Retorna ponto medio da pinca (entre polegar 4 e indicador 8)
       return worldPositions[4].clone().lerp(worldPositions[8], 0.5);
     }
 
     // =========================================================
-    // MODO 1: COMPUTADOR (JOGO 3D)
+    // MODO 1: COMPUTADOR (WEBRTC)
     // =========================================================
     window.startPCMode = function() {
       const code = Math.random().toString(36).substring(2, 6).toUpperCase();
@@ -381,7 +466,6 @@
       dirLight.position.set(4, 10, 6);
       scene.add(ambient, dirLight);
 
-      // Ambiente plano estilo Passthrough / Grid Horizon OS
       const grid = new THREE.GridHelper(36, 36, 0x3b82f6, 0x1e293b);
       scene.add(grid);
 
@@ -393,7 +477,6 @@
       floor.position.y = -0.01;
       scene.add(floor);
 
-      // Mesa virtual interativa bem a frente do jogador para pegar coisas facilmente
       const table = new THREE.Mesh(
         new THREE.BoxGeometry(3.2, 0.08, 1.4),
         new THREE.MeshLambertMaterial({ color: 0x1e293b })
@@ -401,7 +484,6 @@
       table.position.set(0, 0.9, 1.4);
       scene.add(table);
 
-      // Objetos interativos sobre a mesa e ao redor
       const grabbables = [];
       const shapes = [
         new THREE.BoxGeometry(0.24, 0.24, 0.24),
@@ -415,12 +497,10 @@
         const mat = new THREE.MeshLambertMaterial({ color: palette[i % palette.length] });
         const obj = new THREE.Mesh(shapes[i % shapes.length], mat);
         obj.position.set(-1.1 + i * 0.32, 1.15, 1.3 + (i % 2) * 0.25);
-        obj.userData = { grabbedBy: null };
         scene.add(obj);
         grabbables.push(obj);
       }
 
-      // Cria as duas maos estilo Quest 3S Horizon OS
       const leftHand3D = createHorizonHand(scene);
       const rightHand3D = createHorizonHand(scene);
 
@@ -438,7 +518,6 @@
       function handleHandGrab(handData, pinchPos, currentGrabbed) {
         if (handData && handData.detected && handData.pinching && pinchPos) {
           if (!currentGrabbed) {
-            // Procura objeto proximo da pinca da mao 3D
             let closest = null;
             let minDist = 0.45;
             for (const obj of grabbables) {
@@ -456,7 +535,6 @@
           }
         } else {
           if (currentGrabbed) {
-            // Cai suavemente sobre a mesa/chao
             currentGrabbed.position.y = Math.max(1.08, currentGrabbed.position.y);
             currentGrabbed = null;
           }
@@ -467,7 +545,6 @@
       function animate() {
         requestAnimationFrame(animate);
 
-        // 1. Define origem do controle da camera (Olhos OU Mao Esquerda OU Mao Direita)
         let targetYaw = 0;
         let targetPitch = 0;
 
@@ -484,22 +561,19 @@
           targetPitch = (0.5 - wrist.y) * 1.4;
         }
 
-        currentYaw += (targetYaw - currentYaw) * 0.08;
-        currentPitch += (targetPitch - currentPitch) * 0.08;
+        currentYaw += (targetYaw - currentYaw) * 0.12;
+        currentPitch += (targetPitch - currentPitch) * 0.12;
 
         camera.rotation.order = 'YXZ';
         camera.rotation.y = currentYaw;
         camera.rotation.x = currentPitch;
 
-        // 2. Atualiza as maos estilo Quest 3S Horizon OS no espaco 3D
         const leftPinchPos = updateHorizonHand(leftHand3D, trackerState.hands.Left, camera);
         const rightPinchPos = updateHorizonHand(rightHand3D, trackerState.hands.Right, camera);
 
-        // 3. Interacao de agarrar objetos com qualquer uma das maos
         grabbedLeft = handleHandGrab(trackerState.hands.Left, leftPinchPos, grabbedLeft);
         grabbedRight = handleHandGrab(trackerState.hands.Right, rightPinchPos, grabbedRight);
 
-        // Rotacao leve nos objetos soltos
         grabbables.forEach((obj) => {
           if (obj !== grabbedLeft && obj !== grabbedRight) {
             obj.rotation.y += 0.008;
@@ -518,7 +592,7 @@
     }
 
     // =========================================================
-    // MODO 2: CELULAR DEITADO (CAMERA OCULTA + MEDIAPIPE)
+    // MODO 2: CELULAR DEITADO (WEBRTC + USB)
     // =========================================================
     let calibOffsetX = 0;
     let calibOffsetY = 0;
@@ -544,9 +618,7 @@
       peer.on('open', () => {
         conn = peer.connect('EYE3D-' + code);
         conn.on('data', (msg) => {
-          if (msg && msg.cmd === 'CALIBRATE') {
-            window.calibrateCenter();
-          }
+          if (msg && msg.cmd === 'CALIBRATE') window.calibrateCenter();
         });
       });
 
@@ -629,14 +701,12 @@
 
         if (handRes.landmarks && handRes.landmarks.length > 0) {
           handRes.landmarks.forEach((lm, idx) => {
-            // Inverte Left/Right por causa da camera frontal espelhada
             const rawLabel = handRes.handednesses[idx][0].categoryName;
             const side = rawLabel === 'Left' ? 'Right' : 'Left';
 
             const pinchDist = Math.hypot(lm[4].x - lm[8].x, lm[4].y - lm[8].y);
             const isPinching = pinchDist < 0.065;
 
-            // Compacta landmarks para envio rapido via WebRTC
             const compactLm = lm.map(p => ({
               x: Number(p.x.toFixed(3)),
               y: Number(p.y.toFixed(3)),
@@ -655,14 +725,19 @@
           `Olhar: X=${lookX.toFixed(2)} | Y=${lookY.toFixed(2)} | Simetria: ${(symmetry * 100).toFixed(0)}%<br>` +
           `Mao Esq: ${handsPayload.Left.detected ? 'Detectada' : '---'} | Mao Dir: ${handsPayload.Right.detected ? 'Detectada' : '---'}`;
 
-        if (conn && conn.open) {
-          conn.send({
-            lookX: Number(lookX.toFixed(3)),
-            lookY: Number(lookY.toFixed(3)),
-            symmetry: Number(symmetry.toFixed(2)),
-            hands: handsPayload
-          });
-        }
+        const packet = {
+          lookX: Number(lookX.toFixed(3)),
+          lookY: Number(lookY.toFixed(3)),
+          symmetry: Number(symmetry.toFixed(2)),
+          hands: handsPayload
+        };
+
+        // Envia via WebRTC (se conectado)
+        if (conn && conn.open) conn.send(packet);
+        // Envia via USB WebSocket (se conectado)
+        if (usbSocket && usbSocket.readyState === WebSocket.OPEN) usbSocket.send(JSON.stringify(packet));
+        // Envia via BroadcastChannel (se mesmo host)
+        if (usbChannel) usbChannel.postMessage(packet);
       }
 
       detectLoop();
