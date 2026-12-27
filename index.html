@@ -3,822 +3,219 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>ScreenShare & Chat</title>
-    <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
+    <title>MediaPipe Hand + Gaze 3D Test</title>
     <style>
-        :root {
-            --bg-dark: #0f172a;
-            --bg-card: #1e293b;
-            --bg-input: #334155;
-            --primary: #6366f1;
-            --primary-hover: #4f46e5;
-            --danger: #ef4444;
-            --danger-hover: #dc2626;
-            --success: #10b981;
-            --text-main: #f8fafc;
-            --text-muted: #94a3b8;
-            --border: #334155;
+        body { margin: 0; overflow: hidden; font-family: sans-serif; }
+        #info {
+            position: absolute; top: 10px; left: 10px; color: white;
+            background: rgba(0,0,0,0.7); padding: 8px 12px; border-radius: 6px;
+            font-size: 14px; pointer-events: none; z-index: 100;
         }
-
-        * {
-            box-sizing: border-box;
-            margin: 0;
-            padding: 0;
-            font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
-        }
-
-        body {
-            background-color: var(--bg-dark);
-            color: var(--text-main);
-            height: 100vh;
-            display: flex;
-            flex-direction: column;
-            overflow: hidden;
-        }
-
-        .screen {
-            display: none;
-            width: 100%;
-            height: 100%;
-        }
-
-        .screen.active {
-            display: flex;
-        }
-
-        #lobby-screen {
-            justify-content: center;
-            align-items: center;
-            padding: 20px;
-            background: radial-gradient(circle at top right, #1e1b4b, var(--bg-dark));
-        }
-
-        .card {
-            background-color: var(--bg-card);
-            padding: 2.5rem;
-            border-radius: 16px;
-            width: 100%;
-            max-width: 440px;
-            box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.5);
-            border: 1px solid var(--border);
-        }
-
-        .card h1 {
-            font-size: 1.8rem;
-            margin-bottom: 0.5rem;
-            text-align: center;
-            background: linear-gradient(to right, #818cf8, #c084fc);
-            -webkit-background-clip: text;
-            -webkit-text-fill-color: transparent;
-        }
-
-        .card p.subtitle {
-            color: var(--text-muted);
-            text-align: center;
-            margin-bottom: 2rem;
-            font-size: 0.95rem;
-        }
-
-        .form-group {
-            margin-bottom: 1.25rem;
-        }
-
-        label {
-            display: block;
-            margin-bottom: 0.5rem;
-            font-size: 0.9rem;
-            color: var(--text-muted);
-            font-weight: 500;
-        }
-
-        input {
-            width: 100%;
-            padding: 0.85rem 1rem;
-            border-radius: 10px;
-            border: 1px solid var(--border);
-            background-color: var(--bg-input);
-            color: var(--text-main);
-            font-size: 1rem;
-            outline: none;
-            transition: border-color 0.2s;
-        }
-
-        input:focus {
-            border-color: var(--primary);
-        }
-
-        .btn {
-            width: 100%;
-            padding: 0.85rem;
-            border: none;
-            border-radius: 10px;
-            font-size: 1rem;
-            font-weight: 600;
-            cursor: pointer;
-            transition: all 0.2s;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            gap: 8px;
-        }
-
-        .btn-primary {
-            background-color: var(--primary);
-            color: white;
-        }
-
-        .btn-primary:hover {
-            background-color: var(--primary-hover);
-        }
-
-        .btn-secondary {
-            background-color: var(--bg-input);
-            color: var(--text-main);
-        }
-
-        .btn-secondary:hover {
-            background-color: #475569;
-        }
-
-        .btn-danger {
-            background-color: var(--danger);
-            color: white;
-        }
-
-        .btn-danger:hover {
-            background-color: var(--danger-hover);
-        }
-
-        .divider {
-            display: flex;
-            align-items: center;
-            text-align: center;
-            margin: 1.5rem 0;
-            color: var(--text-muted);
-            font-size: 0.85rem;
-        }
-
-        .divider::before, .divider::after {
-            content: '';
-            flex: 1;
-            border-bottom: 1px solid var(--border);
-        }
-
-        .divider span {
-            padding: 0 10px;
-        }
-
-        .join-row {
-            display: flex;
-            gap: 10px;
-        }
-
-        .join-row input {
-            text-transform: uppercase;
-            letter-spacing: 2px;
-            font-weight: bold;
-            text-align: center;
-        }
-
-        .join-row .btn {
-            width: auto;
-            padding: 0 1.5rem;
-        }
-
-        #room-screen {
-            flex-direction: column;
-        }
-
-        header {
-            height: 64px;
-            background-color: var(--bg-card);
-            border-bottom: 1px solid var(--border);
-            padding: 0 1.5rem;
-            display: flex;
-            align-items: center;
-            justify-content: space-between;
-        }
-
-        .room-info {
-            display: flex;
-            align-items: center;
-            gap: 12px;
-        }
-
-        .badge {
-            background-color: var(--bg-input);
-            padding: 6px 12px;
-            border-radius: 8px;
-            font-size: 0.9rem;
-            display: flex;
-            align-items: center;
-            gap: 8px;
-            cursor: pointer;
-            border: 1px solid var(--border);
-            transition: background 0.2s;
-        }
-
-        .badge:hover {
-            background-color: #475569;
-        }
-
-        .badge strong {
-            color: #818cf8;
-            letter-spacing: 1px;
-        }
-
-        .status-dot {
-            width: 10px;
-            height: 10px;
-            border-radius: 50%;
-            background-color: var(--success);
-        }
-
-        .header-actions {
-            display: flex;
-            gap: 10px;
-        }
-
-        .header-actions .btn {
-            padding: 0.5rem 1rem;
-            font-size: 0.9rem;
-            width: auto;
-        }
-
-        .main-content {
-            display: flex;
-            flex: 1;
-            overflow: hidden;
-        }
-
-        .video-area {
-            flex: 1;
-            background-color: #090d16;
-            display: flex;
-            flex-direction: column;
-            align-items: center;
-            justify-content: center;
-            position: relative;
-            padding: 1rem;
-        }
-
-        video {
-            width: 100%;
-            height: 100%;
-            max-height: calc(100vh - 140px);
-            object-fit: contain;
-            border-radius: 12px;
-            background-color: #000;
-            display: none;
-        }
-
-        video.active {
-            display: block;
-        }
-
-        .empty-video {
-            text-align: center;
-            color: var(--text-muted);
-            max-width: 350px;
-        }
-
-        .empty-video svg {
-            width: 64px;
-            height: 64px;
-            margin-bottom: 1rem;
-            opacity: 0.5;
-        }
-
-        .video-controls {
-            position: absolute;
-            bottom: 24px;
-            display: flex;
-            gap: 12px;
-            background: rgba(30, 41, 59, 0.85);
-            backdrop-filter: blur(8px);
-            padding: 10px 16px;
-            border-radius: 12px;
-            border: 1px solid var(--border);
-        }
-
-        .chat-sidebar {
-            width: 340px;
-            background-color: var(--bg-card);
-            border-left: 1px solid var(--border);
-            display: flex;
-            flex-direction: column;
-        }
-
-        .chat-header {
-            padding: 1rem;
-            border-bottom: 1px solid var(--border);
-            font-weight: 600;
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-        }
-
-        .chat-messages {
-            flex: 1;
-            padding: 1rem;
-            overflow-y: auto;
-            display: flex;
-            flex-direction: column;
-            gap: 12px;
-        }
-
-        .msg {
-            background-color: var(--bg-input);
-            padding: 10px 14px;
-            border-radius: 12px;
-            max-width: 85%;
-            word-wrap: break-word;
-            font-size: 0.92rem;
-            line-height: 1.4;
-        }
-
-        .msg.mine {
-            background-color: var(--primary);
-            align-self: flex-end;
-            border-bottom-right-radius: 2px;
-        }
-
-        .msg.theirs {
-            align-self: flex-start;
-            border-bottom-left-radius: 2px;
-        }
-
-        .msg.system {
-            align-self: center;
-            background-color: transparent;
-            color: var(--text-muted);
-            font-size: 0.8rem;
-            font-style: italic;
-            padding: 4px;
-            text-align: center;
-        }
-
-        .msg-sender {
-            font-size: 0.75rem;
-            font-weight: 700;
-            margin-bottom: 4px;
-            opacity: 0.8;
-        }
-
-        .chat-input-area {
-            padding: 1rem;
-            border-top: 1px solid var(--border);
-            display: flex;
-            gap: 8px;
-        }
-
-        .chat-input-area input {
-            padding: 0.7rem 1rem;
-            font-size: 0.95rem;
-        }
-
-        .chat-input-area .btn {
-            width: auto;
-            padding: 0 1.2rem;
-        }
-
-        #toast {
-            position: fixed;
-            bottom: 20px;
-            left: 50%;
-            transform: translateX(-50%) translateY(100px);
-            background-color: var(--primary);
-            color: white;
-            padding: 10px 20px;
-            border-radius: 8px;
-            font-size: 0.9rem;
-            font-weight: 500;
-            box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.4);
-            transition: transform 0.3s ease;
-            z-index: 1000;
-        }
-
-        #toast.show {
-            transform: translateX(-50%) translateY(0);
-        }
-
-        @media (max-width: 768px) {
-            .main-content {
-                flex-direction: column;
-            }
-            .chat-sidebar {
-                width: 100%;
-                height: 45%;
-                border-left: none;
-                border-top: 1px solid var(--border);
-            }
-            .video-area {
-                height: 55%;
-            }
+        #video-preview {
+            position: absolute; bottom: 10px; right: 10px;
+            width: 240px; border: 2px solid #444; border-radius: 8px;
+            opacity: 0.8; z-index: 50;
         }
     </style>
 </head>
 <body>
+    <div id="info">✋ Mova a mão para controlar o braço | 👁️ Olhe para mover a câmera</div>
+    <video id="video-preview" autoplay muted playsinline></video>
 
-    <div id="lobby-screen" class="screen active">
-        <div class="card">
-            <h1>ScreenShare Live</h1>
-            <p class="subtitle">Compartilhe sua tela e converse em tempo real</p>
-
-            <div class="form-group">
-                <label for="username-input">Seu Nome</label>
-                <input type="text" id="username-input" placeholder="Ex: João Silva" maxlength="25" autocomplete="off">
-            </div>
-
-            <button class="btn btn-primary" onclick="createRoom()">
-                ✨ Criar Nova Sala
-            </button>
-
-            <div class="divider"><span>OU ENTRE COM UM CÓDIGO</span></div>
-
-            <div class="join-row">
-                <input type="text" id="room-code-input" placeholder="CÓDIGO" maxlength="6" autocomplete="off">
-                <button class="btn btn-secondary" onclick="joinRoom()">Entrar</button>
-            </div>
-        </div>
-    </div>
-
-    <div id="room-screen" class="screen">
-        <header>
-            <div class="room-info">
-                <div class="badge" onclick="copyRoomCode()" title="Clique para copiar o código">
-                    <span class="status-dot"></span>
-                    <span>Sala: <strong id="display-room-code">------</strong></span>
-                    <span>📋</span>
-                </div>
-                <span id="user-count" style="font-size: 0.85rem; color: var(--text-muted);">1 na sala</span>
-            </div>
-
-            <div class="header-actions">
-                <button class="btn btn-danger" onclick="leaveRoom()">Sair</button>
-            </div>
-        </header>
-
-        <div class="main-content">
-            <div class="video-area">
-                <div id="empty-video-msg" class="empty-video">
-                    <svg fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M9.75 17L9 20l-1 1h8l-1-1-.75-3M3 13h18M5 17h14a2 2 0 002-2V5a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z"></path>
-                    </svg>
-                    <h3>Nenhuma tela sendo transmitida</h3>
-                    <p style="font-size: 0.85rem; margin-top: 8px;">Clique no botão abaixo para transmitir sua tela ou aguarde alguém compartilhar.</p>
-                </div>
-
-                <video id="screen-video" autoplay playsinline></video>
-
-                <div class="video-controls">
-                    <button id="btn-share-screen" class="btn btn-primary" onclick="toggleScreenShare()">
-                        🖥️ Transmitir Tela
-                    </button>
-                </div>
-            </div>
-
-            <aside class="chat-sidebar">
-                <div class="chat-header">
-                    <span>💬 Chat da Sala</span>
-                </div>
-
-                <div id="chat-messages" class="chat-messages"></div>
-
-                <form class="chat-input-area" onsubmit="sendMessage(event)">
-                    <input type="text" id="chat-input" placeholder="Digite uma mensagem..." autocomplete="off">
-                    <button type="submit" class="btn btn-primary">Enviar</button>
-                </form>
-            </aside>
-        </div>
-    </div>
-
-    <div id="toast">Mensagem</div>
+    <!-- Three.js e utilitários -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <!-- MediaPipe Hands -->
+    <script src="https://cdn.jsdelivr.net/npm/@mediapipe/hands/hands.js" crossorigin="anonymous"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@mediapipe/camera_utils/camera_utils.js" crossorigin="anonymous"></script>
+    <!-- MediaPipe Face Mesh -->
+    <script src="https://cdn.jsdelivr.net/npm/@mediapipe/face_mesh/face_mesh.js" crossorigin="anonymous"></script>
 
     <script>
-        let peer = null;
-        let myName = '';
-        let roomCode = '';
-        let isHost = false;
-        let localStream = null;
-        let connections = [];
-        let activeCalls = [];
+        // --- 1. Configuração da Cena Three.js ---
+        const scene = new THREE.Scene();
+        scene.background = new THREE.Color(0x111122);
 
-        const PREFIX = 'gh-screenshare-';
+        const camera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 0.1, 1000);
+        camera.position.set(0, 1.5, 4);
+        camera.lookAt(0, 1, 0);
 
-        window.onload = () => {
-            const savedName = localStorage.getItem('ss_username');
-            if (savedName) document.getElementById('username-input').value = savedName;
-        };
+        const renderer = new THREE.WebGLRenderer({ antialias: true });
+        renderer.setSize(window.innerWidth, window.innerHeight);
+        renderer.shadowMap.enabled = true;
+        document.body.appendChild(renderer.domElement);
 
-        function generateCode() {
-            const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
-            let code = '';
-            for (let i = 0; i < 6; i++) {
-                code += chars.charAt(Math.floor(Math.random() * chars.length));
-            }
-            return code;
+        // Luzes
+        scene.add(new THREE.AmbientLight(0x404060));
+        const dirLight = new THREE.DirectionalLight(0xffffff, 1);
+        dirLight.position.set(2, 5, 3);
+        scene.add(dirLight);
+
+        // Grid de teste (referência espacial)
+        const gridHelper = new THREE.GridHelper(10, 20, 0x888888, 0x444444);
+        scene.add(gridHelper);
+
+        // --- 2. Braço Robótico 3D (modelo simples com hierarquia) ---
+        const armGroup = new THREE.Group();
+        scene.add(armGroup);
+
+        // Base (ombro)
+        const baseGeo = new THREE.CylinderGeometry(0.3, 0.3, 0.4, 16);
+        const baseMat = new THREE.MeshStandardMaterial({ color: 0x3a6ea5 });
+        const base = new THREE.Mesh(baseGeo, baseMat);
+        base.position.y = 0.2;
+        armGroup.add(base);
+
+        // Braço superior (elbow joint)
+        const upperArmGeo = new THREE.BoxGeometry(0.25, 1.2, 0.25);
+        const upperArmMat = new THREE.MeshStandardMaterial({ color: 0x4f8fd1 });
+        const upperArm = new THREE.Mesh(upperArmGeo, upperArmMat);
+        upperArm.position.y = 0.6; // pivô no centro
+        upperArm.castShadow = true;
+        const upperArmPivot = new THREE.Group();
+        upperArmPivot.position.y = 0.4; // topo da base
+        upperArmPivot.add(upperArm);
+        armGroup.add(upperArmPivot);
+
+        // Antebraço (wrist joint)
+        const forearmGeo = new THREE.BoxGeometry(0.2, 1.0, 0.2);
+        const forearmMat = new THREE.MeshStandardMaterial({ color: 0x6aa9e8 });
+        const forearm = new THREE.Mesh(forearmGeo, forearmMat);
+        forearm.position.y = 0.5;
+        forearm.castShadow = true;
+        const forearmPivot = new THREE.Group();
+        forearmPivot.position.y = 1.2; // final do braço superior
+        forearmPivot.add(forearm);
+        upperArmPivot.add(forearmPivot);
+
+        // Garra (dedos simplificados)
+        const gripperGroup = new THREE.Group();
+        gripperGroup.position.y = 1.0; // final do antebraço
+        forearmPivot.add(gripperGroup);
+
+        const fingerGeo = new THREE.BoxGeometry(0.08, 0.3, 0.08);
+        const fingerMat = new THREE.MeshStandardMaterial({ color: 0xffaa33 });
+        for (let i = 0; i < 3; i++) {
+            const finger = new THREE.Mesh(fingerGeo, fingerMat);
+            finger.position.set((i - 1) * 0.15, 0.15, 0);
+            finger.rotation.z = (i - 1) * 0.3;
+            gripperGroup.add(finger);
         }
 
-        function showToast(msg) {
-            const toast = document.getElementById('toast');
-            toast.textContent = msg;
-            toast.classList.add('show');
-            setTimeout(() => toast.classList.remove('show'), 3000);
-        }
+        // --- 3. MediaPipe Hands (rastreamento da mão) ---
+        const videoElement = document.getElementById('video-preview');
+        const hands = new Hands({ locateFile: (file) => {
+            return `https://cdn.jsdelivr.net/npm/@mediapipe/hands/${file}`;
+        }});
+        hands.setOptions({
+            maxNumHands: 1,
+            modelComplexity: 1,
+            minDetectionConfidence: 0.7,
+            minTrackingConfidence: 0.7
+        });
+        hands.onResults(onHandResults);
 
-        function validateName() {
-            const nameInput = document.getElementById('username-input').value.trim();
-            if (!nameInput) {
-                showToast('⚠️ Por favor, digite seu nome primeiro!');
-                document.getElementById('username-input').focus();
-                return false;
-            }
-            myName = nameInput;
-            localStorage.setItem('ss_username', myName);
-            return true;
-        }
+        const cameraUtils = new Camera(videoElement, {
+            onFrame: async () => { await hands.send({ image: videoElement }); },
+            width: 640,
+            height: 480
+        });
+        cameraUtils.start();
 
-        function createRoom() {
-            if (!validateName()) return;
+        // Variáveis de controle do braço
+        let baseRotation = 0;
+        let elbowAngle = 0;
+        let gripperOpen = 0.2;
 
-            isHost = true;
-            roomCode = generateCode();
-            showToast('Criando sala...');
+        function onHandResults(results) {
+            if (results.multiHandLandmarks && results.multiHandLandmarks.length > 0) {
+                const landmarks = results.multiHandLandmarks[0];
+                // Ponto 0 = pulso, 5 = base do indicador, 9 = base do médio, etc.
+                // Mapeamento simples: posição X do pulso → rotação da base; posição Y → ângulo do cotovelo
+                const wrist = landmarks[0];
+                const indexMcp = landmarks[5];
+                const middleMcp = landmarks[9];
 
-            peer = new Peer(PREFIX + roomCode);
+                // Normaliza X (0..1) para rotação da base (-0.8 a 0.8 rad)
+                baseRotation = (wrist.x - 0.5) * 1.6;
+                // Distância entre pulso e base do indicador → ângulo do cotovelo
+                const dist = Math.hypot(indexMcp.x - wrist.x, indexMcp.y - wrist.y);
+                elbowAngle = THREE.MathUtils.clamp(dist * 2.5, 0.2, 1.2);
 
-            peer.on('open', (id) => {
-                enterRoomUI();
-                addSystemMessage(`Sala criada! Compartilhe o código ${roomCode} para convidar pessoas.`);
-            });
-
-            peer.on('connection', (conn) => {
-                setupDataConnection(conn);
-            });
-
-            peer.on('call', (call) => {
-                call.answer();
-                call.on('stream', (remoteStream) => {
-                    showVideoStream(remoteStream);
-                    connections.forEach(c => {
-                        if (c.peer !== call.peer) {
-                            peer.call(c.peer, remoteStream);
-                        }
-                    });
-                });
-            });
-
-            peer.on('error', (err) => {
-                console.error(err);
-                showToast('Erro ao criar sala. Tente novamente.');
-            });
-        }
-
-        function joinRoom() {
-            if (!validateName()) return;
-
-            const codeInput = document.getElementById('room-code-input').value.trim().toUpperCase();
-            if (codeInput.length < 4) {
-                showToast('⚠️ Digite um código de sala válido!');
-                return;
-            }
-
-            isHost = false;
-            roomCode = codeInput;
-            showToast('Conectando à sala...');
-
-            peer = new Peer();
-
-            peer.on('open', () => {
-                const conn = peer.connect(PREFIX + roomCode, {
-                    metadata: { name: myName }
-                });
-
-                conn.on('open', () => {
-                    setupDataConnection(conn);
-                    enterRoomUI();
-                    conn.send({ type: 'join', name: myName });
-                });
-
-                conn.on('error', () => {
-                    showToast('❌ Não foi possível conectar à sala.');
-                });
-            });
-
-            peer.on('call', (call) => {
-                call.answer();
-                call.on('stream', (remoteStream) => {
-                    showVideoStream(remoteStream);
-                });
-                call.on('close', () => {
-                    hideVideoStream();
-                });
-            });
-
-            peer.on('error', (err) => {
-                console.error(err);
-                showToast('❌ Sala não encontrada ou offline.');
-            });
-        }
-
-        function setupDataConnection(conn) {
-            connections.push(conn);
-            updateUserCount();
-
-            conn.on('data', (data) => {
-                if (data.type === 'join') {
-                    addSystemMessage(`${data.name} entrou na sala.`);
-                    if (isHost) {
-                        broadcastData({ type: 'system', text: `${data.name} entrou na sala.` }, conn.peer);
-                        broadcastUserCount();
-                        if (localStream) {
-                            const call = peer.call(conn.peer, localStream);
-                            activeCalls.push(call);
-                        }
-                    }
-                } else if (data.type === 'chat') {
-                    addChatMessage(data.sender, data.text, false);
-                    if (isHost) {
-                        broadcastData(data, conn.peer);
-                    }
-                } else if (data.type === 'system') {
-                    addSystemMessage(data.text);
-                } else if (data.type === 'count') {
-                    document.getElementById('user-count').textContent = `${data.count} na sala`;
-                } else if (data.type === 'stop-stream') {
-                    hideVideoStream();
-                    if (isHost) broadcastData(data, conn.peer);
-                }
-            });
-
-            conn.on('close', () => {
-                connections = connections.filter(c => c.peer !== conn.peer);
-                updateUserCount();
-                if (isHost) {
-                    addSystemMessage('Um participante saiu da sala.');
-                    broadcastData({ type: 'system', text: 'Um participante saiu da sala.' });
-                    broadcastUserCount();
-                } else {
-                    showToast('O criador da sala encerrou a sessão.');
-                    setTimeout(leaveRoom, 2000);
-                }
-            });
-        }
-
-        function broadcastData(data, excludePeerId = null) {
-            connections.forEach(conn => {
-                if (conn.open && conn.peer !== excludePeerId) {
-                    conn.send(data);
-                }
-            });
-        }
-
-        function updateUserCount() {
-            const count = connections.length + 1;
-            document.getElementById('user-count').textContent = `${count} na sala`;
-        }
-
-        function broadcastUserCount() {
-            const count = connections.length + 1;
-            broadcastData({ type: 'count', count: count });
-        }
-
-        function enterRoomUI() {
-            document.getElementById('lobby-screen').classList.remove('active');
-            document.getElementById('room-screen').classList.add('active');
-            document.getElementById('display-room-code').textContent = roomCode;
-        }
-
-        function copyRoomCode() {
-            navigator.clipboard.writeText(roomCode);
-            showToast('✅ Código copiado para a área de transferência!');
-        }
-
-        function leaveRoom() {
-            stopScreenShare();
-            if (peer) peer.destroy();
-            connections = [];
-            activeCalls = [];
-            document.getElementById('chat-messages').innerHTML = '';
-            document.getElementById('room-screen').classList.remove('active');
-            document.getElementById('lobby-screen').classList.add('active');
-        }
-
-        async function toggleScreenShare() {
-            if (localStream) {
-                stopScreenShare();
-            } else {
-                await startScreenShare();
+                // Abertura da garra baseada na distância entre polegar (4) e indicador (8)
+                const thumbTip = landmarks[4];
+                const indexTip = landmarks[8];
+                const pinchDist = Math.hypot(thumbTip.x - indexTip.x, thumbTip.y - indexTip.y);
+                gripperOpen = THREE.MathUtils.clamp(pinchDist * 3, 0.1, 0.6);
             }
         }
 
-        async function startScreenShare() {
-            try {
-                localStream = await navigator.mediaDevices.getDisplayMedia({
-                    video: { cursor: "always" },
-                    audio: true
-                });
+        // --- 4. MediaPipe Face Mesh (eye tracking) ---
+        const faceMesh = new FaceMesh({ locateFile: (file) => {
+            return `https://cdn.jsdelivr.net/npm/@mediapipe/face_mesh/${file}`;
+        }});
+        faceMesh.setOptions({
+            maxNumFaces: 1,
+            refineLandmarks: true, // habilita íris
+            minDetectionConfidence: 0.5,
+            minTrackingConfidence: 0.5
+        });
+        faceMesh.onResults(onFaceResults);
 
-                showVideoStream(localStream);
-                document.getElementById('screen-video').muted = true;
+        const cameraUtilsFace = new Camera(videoElement, {
+            onFrame: async () => { await faceMesh.send({ image: videoElement }); },
+            width: 640,
+            height: 480
+        });
+        cameraUtilsFace.start();
 
-                const btn = document.getElementById('btn-share-screen');
-                btn.textContent = '⏹️ Parar Transmissão';
-                btn.classList.remove('btn-primary');
-                btn.classList.add('btn-danger');
+        let gazeOffsetX = 0;
+        let gazeOffsetY = 0;
 
-                connections.forEach(conn => {
-                    const call = peer.call(conn.peer, localStream);
-                    activeCalls.push(call);
-                });
-
-                localStream.getVideoTracks()[0].onended = () => {
-                    stopScreenShare();
-                };
-
-                addSystemMessage('Você iniciou a transmissão de tela.');
-                broadcastData({ type: 'system', text: `${myName} iniciou a transmissão de tela.` });
-
-            } catch (err) {
-                console.error('Erro ao compartilhar tela:', err);
-                showToast('Compartilhamento cancelado ou não suportado.');
+        function onFaceResults(results) {
+            if (results.multiFaceLandmarks && results.multiFaceLandmarks.length > 0) {
+                const landmarks = results.multiFaceLandmarks[0];
+                // Íris direita (468) e esquerda (473)
+                const rightIris = landmarks[468];
+                const leftIris = landmarks[473];
+                // Média da posição da íris (normalizada 0..1)
+                const avgX = (rightIris.x + leftIris.x) / 2;
+                const avgY = (rightIris.y + leftIris.y) / 2;
+                // Mapeia para deslocamento da câmera (-0.5 a 0.5)
+                gazeOffsetX = (avgX - 0.5) * 1.0;
+                gazeOffsetY = (avgY - 0.5) * -1.0; // inverte Y para olhar para cima/baixo
             }
         }
 
-        function stopScreenShare() {
-            if (localStream) {
-                localStream.getTracks().forEach(track => track.stop());
-                localStream = null;
-            }
-            activeCalls.forEach(call => call.close());
-            activeCalls = [];
+        // --- 5. Loop de Animação e Atualização ---
+        function animate() {
+            requestAnimationFrame(animate);
 
-            hideVideoStream();
-            const btn = document.getElementById('btn-share-screen');
-            btn.textContent = '🖥️ Transmitir Tela';
-            btn.classList.remove('btn-danger');
-            btn.classList.add('btn-primary');
+            // Aplica rotações do braço
+            upperArmPivot.rotation.z = baseRotation * 0.5; // inclinação lateral
+            upperArmPivot.rotation.x = elbowAngle * 0.3;   // inclinação frontal
+            forearmPivot.rotation.x = elbowAngle * 0.8;
+            gripperGroup.children.forEach((finger, i) => {
+                finger.rotation.z = (i - 1) * gripperOpen;
+            });
 
-            broadcastData({ type: 'stop-stream' });
+            // Move a câmera com base no olhar (suavizado)
+            const targetCamX = gazeOffsetX * 2.0;
+            const targetCamY = 1.5 + gazeOffsetY * 1.5;
+            camera.position.x += (targetCamX - camera.position.x) * 0.1;
+            camera.position.y += (targetCamY - camera.position.y) * 0.1;
+            camera.lookAt(0, 1, 0); // mantém o foco no centro da cena
+
+            renderer.render(scene, camera);
         }
 
-        function showVideoStream(stream) {
-            const video = document.getElementById('screen-video');
-            const emptyMsg = document.getElementById('empty-video-msg');
-            video.srcObject = stream;
-            video.muted = false;
-            video.classList.add('active');
-            emptyMsg.style.display = 'none';
-        }
+        animate();
 
-        function hideVideoStream() {
-            const video = document.getElementById('screen-video');
-            const emptyMsg = document.getElementById('empty-video-msg');
-            video.srcObject = null;
-            video.classList.remove('active');
-            emptyMsg.style.display = 'block';
-        }
-
-        function sendMessage(e) {
-            e.preventDefault();
-            const input = document.getElementById('chat-input');
-            const text = input.value.trim();
-            if (!text) return;
-
-            addChatMessage(myName, text, true);
-            broadcastData({ type: 'chat', sender: myName, text: text });
-            input.value = '';
-        }
-
-        function addChatMessage(sender, text, isMine) {
-            const container = document.getElementById('chat-messages');
-            const msgDiv = document.createElement('div');
-            msgDiv.className = `msg ${isMine ? 'mine' : 'theirs'}`;
-
-            if (!isMine) {
-                const senderDiv = document.createElement('div');
-                senderDiv.className = 'msg-sender';
-                senderDiv.textContent = sender;
-                msgDiv.appendChild(senderDiv);
-            }
-
-            const textDiv = document.createElement('div');
-            textDiv.textContent = text;
-            msgDiv.appendChild(textDiv);
-
-            container.appendChild(msgDiv);
-            container.scrollTop = container.scrollHeight;
-        }
-
-        function addSystemMessage(text) {
-            const container = document.getElementById('chat-messages');
-            const msgDiv = document.createElement('div');
-            msgDiv.className = 'msg system';
-            msgDiv.textContent = text;
-            container.appendChild(msgDiv);
-            container.scrollTop = container.scrollHeight;
-        }
+        // Ajuste de resize
+        window.addEventListener('resize', () => {
+            camera.aspect = window.innerWidth / window.innerHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(window.innerWidth, window.innerHeight);
+        });
     </script>
 </body>
 </html>
