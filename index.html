@@ -1,746 +1,141 @@
 <!DOCTYPE html>
 <html lang="pt-BR">
 <head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no" />
-  <title>Quest 3S Hand & Eye Tracking 3D (USB + Wi-Fi)</title>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Ponte VR WebXR -> Roblox</title>
+  <script src="https://unpkg.com"></script>
   <style>
-    * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Segoe UI', system-ui, sans-serif; }
-    body { background: #070b14; color: #f8fafc; overflow: hidden; }
-    
-    #setup-screen {
-      position: fixed; inset: 0; z-index: 100;
-      display: flex; flex-direction: column; align-items: center; justify-content: center;
-      background: radial-gradient(circle at center, #111827, #030712);
-      padding: 20px; text-align: center; overflow-y: auto;
-    }
-    .card {
-      background: rgba(17, 24, 39, 0.94); border: 1px solid #1f2937;
-      border-radius: 20px; padding: 24px; max-width: 480px; width: 100%;
-      box-shadow: 0 25px 50px rgba(0,0,0,0.65);
-    }
-    h1 { font-size: 1.35rem; margin-bottom: 6px; color: #60a5fa; }
-    p { font-size: 0.86rem; color: #9ca3af; margin-bottom: 14px; line-height: 1.4; }
-    .section-box {
-      background: #0b1120; border: 1px solid #1e293b; border-radius: 14px;
-      padding: 14px; margin-bottom: 14px; text-align: left;
-    }
-    .section-title {
-      font-size: 0.82rem; font-weight: bold; text-transform: uppercase;
-      letter-spacing: 0.8px; color: #38bdf8; margin-bottom: 8px;
-    }
-    .btn {
-      width: 100%; padding: 12px; margin: 5px 0; border: none; border-radius: 10px;
-      font-size: 0.95rem; font-weight: 600; cursor: pointer; transition: 0.15s;
-    }
-    .btn-usb { background: #0284c7; color: white; }
-    .btn-usb:hover { background: #0369a1; }
-    .btn-pc { background: #2563eb; color: white; }
-    .btn-pc:hover { background: #1d4ed8; }
-    .btn-phone { background: #059669; color: white; }
-    .btn-phone:hover { background: #047857; }
-    input {
-      width: 100%; padding: 10px; border-radius: 8px; border: 1px solid #374151;
-      background: #030712; color: white; font-size: 1.05rem; text-align: center;
-      text-transform: uppercase; letter-spacing: 3px; margin-bottom: 6px;
-    }
-    code.adb-cmd {
-      display: block; background: #020617; color: #34d399; padding: 8px 10px;
-      border-radius: 8px; font-family: monospace; font-size: 0.82rem;
-      margin: 8px 0; border: 1px solid #1e293b; user-select: all;
-    }
-
-    /* HUD do PC */
-    #pc-hud {
-      position: fixed; top: 16px; left: 16px; z-index: 20;
-      background: rgba(10, 15, 28, 0.88); backdrop-filter: blur(8px);
-      padding: 16px; border-radius: 14px; border: 1px solid #1e293b;
-      display: none; min-width: 280px;
-    }
-    .control-group {
-      margin-top: 12px; padding-top: 12px; border-top: 1px solid #1e293b;
-      display: flex; flex-direction: column; gap: 8px;
-    }
-    .toggle-row { display: flex; gap: 6px; }
-    .btn-small {
-      flex: 1; padding: 8px 10px; border-radius: 8px; border: 1px solid #334155;
-      background: #0f172a; color: #cbd5e1; font-size: 0.8rem; font-weight: 600;
-      cursor: pointer; transition: 0.15s;
-    }
-    .btn-small.active {
-      background: #2563eb; border-color: #60a5fa; color: #ffffff;
-    }
-    .btn-calib {
-      width: 100%; padding: 9px; border-radius: 8px; border: none;
-      background: #0284c7; color: white; font-size: 0.85rem; font-weight: bold;
-      cursor: pointer; margin-top: 4px;
-    }
-    .btn-calib:hover { background: #0369a1; }
-
-    /* Tela Minimalista do Celular */
-    #phone-ui {
-      display: none; flex-direction: column; align-items: center; justify-content: center;
-      height: 100vh; padding: 24px; background: #030712; text-align: center;
-    }
-    .sensor-card {
-      background: #0f172a; border: 1px solid #1e293b; border-radius: 20px;
-      padding: 26px 20px; width: 100%; max-width: 400px;
-    }
-    .pulse-dot {
-      width: 12px; height: 12px; border-radius: 50%; background: #10b981;
-      display: inline-block; margin-right: 8px; box-shadow: 0 0 10px #10b981;
-    }
-    .metrics-box {
-      margin-top: 16px; background: #020617; padding: 14px; border-radius: 12px;
-      font-size: 0.84rem; color: #94a3b8; line-height: 1.6; border: 1px solid #1e293b;
-    }
-    #webcam-hidden {
-      position: fixed; width: 1px; height: 1px; opacity: 0; pointer-events: none;
-    }
+    body { font-family: sans-serif; background: #121212; color: #fff; text-align: center; padding: 20px; }
+    .card { background: #1e1e1e; padding: 20px; border-radius: 12px; max-width: 400px; margin: 15px auto; }
+    button { background: #007bff; color: white; border: none; padding: 12px 20px; border-radius: 8px; font-size: 16px; cursor: pointer; width: 100%; margin-top: 10px; }
+    button:disabled { background: #555; }
+    input { padding: 10px; font-size: 18px; text-align: center; width: 80%; border-radius: 8px; border: none; margin-top: 10px; text-transform: uppercase; }
+    #status { color: #00ff88; font-weight: bold; margin-top: 15px; }
+    #data { font-family: monospace; font-size: 14px; color: #aaa; margin-top: 10px; }
   </style>
-
-  <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
 </head>
 <body>
+  <h2>Ponte VR OpenXR &rarr; Roblox</h2>
 
-  <!-- TELA INICIAL -->
-  <div id="setup-screen">
-    <div class="card">
-      <h1>Horizon Hand & Eye 3D</h1>
-      <p>Escolha o modo de conexao de baixa latencia (USB recomendado para zero lag).</p>
-      
-      <!-- OPCAO 1: CABO USB (ADB) -->
-      <div class="section-box">
-        <div class="section-title">Modo 1: Cabo USB (Zero Lag / Sem Internet)</div>
-        <p style="font-size:0.8rem; margin-bottom:6px;">
-          1. Ligue a <b>Depuracao USB</b> no Android, conecte o cabo no PC e rode no terminal:
-        </p>
-        <code class="adb-cmd">adb reverse tcp:9000 tcp:9000</code>
-        <p style="font-size:0.8rem; margin-bottom:8px;">
-          2. Inicie o servidor USB local ou abra o modo USB abaixo:
-        </p>
-        <div style="display:flex; gap:8px;">
-          <button class="btn btn-usb" onclick="startUSBPCMode()">PC (USB)</button>
-          <button class="btn btn-phone" onclick="startUSBPhoneMode()">Celular (USB)</button>
-        </div>
-      </div>
-
-      <!-- OPCAO 2: REDE LOCAL / WI-FI (WEBRTC) -->
-      <div class="section-box" style="margin-bottom:0;">
-        <div class="section-title">Modo 2: Rede Direta (WebRTC)</div>
-        <button class="btn btn-pc" onclick="startPCMode()">Iniciar como TELA (PC)</button>
-        <div style="display:flex; gap:8px; margin-top:8px;">
-          <input type="text" id="room-input" placeholder="CODIGO" maxlength="5" style="margin-bottom:0; width:45%;" />
-          <button class="btn btn-phone" onclick="startPhoneMode()" style="margin:0; width:55%;">Celular (Sensor)</button>
-        </div>
-      </div>
-
-      <p id="setup-status" style="margin-top: 12px; color: #fbbf24; margin-bottom: 0; font-size:0.85rem;"></p>
-    </div>
+  <div class="card" id="setup">
+    <button onclick="iniciarPC()">1. Sou o PC (Criar Sala)</button>
+    <hr style="border-color: #333; margin: 20px 0;">
+    <input type="text" id="roomInput" placeholder="CÓDIGO DA SALA" maxlength="5">
+    <button onclick="iniciarCelular()">2. Sou o Celular (Conectar)</button>
   </div>
 
-  <!-- HUD DO PC -->
-  <div id="pc-hud">
-    <div style="display:flex; justify-content:space-between; align-items:center;">
-      <span>Conexao: <b id="pc-room-code" style="color:#60a5fa; font-size:1.05rem;">----</b></span>
-      <span id="pc-conn-status" style="font-size:0.8rem; color:#fbbf24;">Aguardando...</span>
-    </div>
-
-    <div class="control-group">
-      <div style="font-size:0.78rem; color:#94a3b8;">Qual mao controla a CAMERA:</div>
-      <div class="toggle-row">
-        <button id="btn-cam-eye" class="btn-small active" onclick="setCameraMode('EYE')">Olhos</button>
-        <button id="btn-cam-left" class="btn-small" onclick="setCameraMode('LEFT_HAND')">Mao Esq.</button>
-        <button id="btn-cam-right" class="btn-small" onclick="setCameraMode('RIGHT_HAND')">Mao Dir.</button>
-      </div>
-      <button class="btn-calib" onclick="requestRemoteCalibration()">Calibrar Centro Agora</button>
-    </div>
-
-    <div id="pc-debug" style="font-size:0.78rem; color:#94a3b8; margin-top:12px; line-height:1.5;">
-      Olhar: X=0.00 | Y=0.00<br>
-      Mao Esq: Livre | Mao Dir: Livre
-    </div>
+  <div class="card" id="panel" style="display:none;">
+    <div id="status">Aguardando...</div>
+    <button id="btnVR" style="display:none;" onclick="ativarSensores()">Ativar WebXR / Giroscópio</button>
+    <div id="data">Yaw: 0 | Pitch: 0</div>
   </div>
 
-  <!-- TELA DO CELULAR -->
-  <div id="phone-ui">
-    <div class="sensor-card">
-      <div style="font-size:1.05rem; font-weight:bold; color:#f8fafc; margin-bottom:6px;">
-        <span class="pulse-dot"></span><span id="phone-mode-title">Sensor Ativo</span>
-      </div>
-      <p style="font-size:0.82rem; margin-bottom:14px;">
-        Deixe o celular deitado reto abaixo do monitor. Camera oculta para maxima fluidez.
-      </p>
-      <button onclick="calibrateCenter()" style="width:100%; padding:12px; border-radius:10px; border:none; background:#2563eb; color:white; font-weight:bold; font-size:0.95rem;">
-        Calibrar Centro do Monitor
-      </button>
-      <div class="metrics-box" id="phone-metrics">
-        Iniciando MediaPipe (2 Maos + Iris)...
-      </div>
-    </div>
-    <video id="webcam-hidden" autoplay playsinline muted></video>
-  </div>
+  <script>
+    let peer, conn;
+    const statusEl = document.getElementById('status');
+    const dataEl = document.getElementById('data');
 
-  <script type="module">
-    import * as THREE from 'https://unpkg.com/three@0.160.0/build/three.module.js';
-    import { FilesetResolver, FaceLandmarker, HandLandmarker } from 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14';
-
-    let peer = null;
-    let conn = null;
-    let usbSocket = null;
-    let usbChannel = null;
-    let cameraControlMode = 'EYE';
-
-    const trackerState = {
-      lookX: 0,
-      lookY: 0,
-      symmetry: 1,
-      hands: {
-        Left: { detected: false, landmarks: null, pinching: false },
-        Right: { detected: false, landmarks: null, pinching: false }
-      }
-    };
-
-    window.setCameraMode = function(mode) {
-      cameraControlMode = mode;
-      document.getElementById('btn-cam-eye').classList.toggle('active', mode === 'EYE');
-      document.getElementById('btn-cam-left').classList.toggle('active', mode === 'LEFT_HAND');
-      document.getElementById('btn-cam-right').classList.toggle('active', mode === 'RIGHT_HAND');
-    };
-
-    window.requestRemoteCalibration = function() {
-      const payload = JSON.stringify({ cmd: 'CALIBRATE' });
-      if (conn && conn.open) conn.send({ cmd: 'CALIBRATE' });
-      if (usbSocket && usbSocket.readyState === WebSocket.OPEN) usbSocket.send(payload);
-      if (usbChannel) usbChannel.postMessage({ cmd: 'CALIBRATE' });
-    };
-
-    // =========================================================
-    // CONEXAO VIA CABO USB (ADB REVERSE WEBSOCKET + BROADCAST)
-    // =========================================================
-    window.startUSBPCMode = function() {
-      document.getElementById('setup-screen').style.display = 'none';
-      document.getElementById('pc-hud').style.display = 'block';
-      document.getElementById('pc-room-code').innerText = 'USB-9000';
-      init3DWorld();
-
-      // Canal local caso rode ambos no mesmo host via adb forward
-      usbChannel = new BroadcastChannel('horizon_usb_bridge');
-      usbChannel.onmessage = (ev) => {
-        if (ev.data && ev.data.hands) {
-          document.getElementById('pc-conn-status').innerText = 'USB Conectado';
-          document.getElementById('pc-conn-status').style.color = '#34d399';
-          Object.assign(trackerState, ev.data);
-        }
-      };
-
-      // Conecta ao WebSocket local na porta 9000 (tunelado pelo cabo USB via adb reverse)
-      connectUSBWebSocket('PC');
-    };
-
-    window.startUSBPhoneMode = async function() {
-      document.getElementById('setup-screen').style.display = 'none';
-      document.getElementById('phone-ui').style.display = 'flex';
-      document.getElementById('phone-mode-title').innerText = 'Sensor USB (Porta 9000)';
-
-      usbChannel = new BroadcastChannel('horizon_usb_bridge');
-      usbChannel.onmessage = (ev) => {
-        if (ev.data && ev.data.cmd === 'CALIBRATE') window.calibrateCenter();
-      };
-
-      connectUSBWebSocket('PHONE');
-      await initMediaPipe();
-    };
-
-    function connectUSBWebSocket(role) {
-      try {
-        usbSocket = new WebSocket('ws://127.0.0.1:9000');
-        usbSocket.onopen = () => {
-          if (role === 'PC') {
-            document.getElementById('pc-conn-status').innerText = 'USB Ativo (0ms)';
-            document.getElementById('pc-conn-status').style.color = '#34d399';
-          } else {
-            document.getElementById('phone-mode-title').innerText = 'USB Conectado ao PC';
-          }
-        };
-        usbSocket.onmessage = async (event) => {
-          const text = event.data instanceof Blob ? await event.data.text() : event.data;
-          const data = JSON.parse(text);
-          if (role === 'PC' && data.hands) {
-            Object.assign(trackerState, data);
-          } else if (role === 'PHONE' && data.cmd === 'CALIBRATE') {
-            window.calibrateCenter();
-          }
-        };
-        usbSocket.onerror = () => {
-          if (role === 'PC') {
-            document.getElementById('pc-conn-status').innerText = 'Aguardando ponte ws:9000...';
-          }
-        };
-      } catch (e) {}
+    function gerarCodigo() {
+      return Math.random().toString(36).substring(2, 7).toUpperCase();
     }
 
-    // =========================================================
-    // CONSTRUTOR DE MAO ESTILO META QUEST 3S (HORIZON OS)
-    // =========================================================
-    function createHorizonHand(scene) {
-      const group = new THREE.Group();
+    // --- MODO PC ---
+    function iniciarPC() {
+      document.getElementById('setup').style.display = 'none';
+      document.getElementById('panel').style.display = 'block';
+      const codigo = gerarCodigo();
+      peer = new Peer('VR-ROBLOX-' + codigo);
 
-      const skinMat = new THREE.MeshPhysicalMaterial({
-        color: 0x60a5fa,
-        emissive: 0x1d4ed8,
-        emissiveIntensity: 0.35,
-        roughness: 0.25,
-        metalness: 0.1,
-        transparent: true,
-        opacity: 0.72
-      });
-
-      const jointMat = new THREE.MeshBasicMaterial({
-        color: 0xbfdbfe,
-        transparent: true,
-        opacity: 0.9
-      });
-
-      const pinchTipMat = new THREE.MeshBasicMaterial({
-        color: 0x38bdf8
-      });
-
-      const joints = [];
-      for (let i = 0; i < 21; i++) {
-        const isTip = (i === 4 || i === 8 || i === 12 || i === 16 || i === 20);
-        const radius = i === 0 ? 0.045 : (isTip ? 0.022 : 0.026);
-        const mesh = new THREE.Mesh(
-          new THREE.SphereGeometry(radius, 12, 12),
-          (i === 4 || i === 8) ? pinchTipMat.clone() : jointMat
-        );
-        group.add(mesh);
-        joints.push(mesh);
-      }
-
-      const connections = [
-        [0,1],[1,2],[2,3],[3,4],
-        [0,5],[5,6],[6,7],[7,8],
-        [5,9],[9,10],[10,11],[11,12],
-        [9,13],[13,14],[14,15],[15,16],
-        [13,17],[17,18],[18,19],[19,20],
-        [0,17]
-      ];
-
-      const bones = connections.map(() => {
-        const geo = new THREE.CylinderGeometry(0.018, 0.022, 1, 10);
-        geo.translate(0, 0.5, 0);
-        geo.rotateX(Math.PI / 2);
-        const mesh = new THREE.Mesh(geo, skinMat);
-        group.add(mesh);
-        return mesh;
-      });
-
-      const palmMesh = new THREE.Mesh(
-        new THREE.BoxGeometry(0.16, 0.16, 0.045),
-        skinMat
-      );
-      group.add(palmMesh);
-
-      const rayGeo = new THREE.BufferGeometry().setFromPoints([
-        new THREE.Vector3(0, 0, 0),
-        new THREE.Vector3(0, 0, -2.5)
-      ]);
-      const rayLine = new THREE.Line(
-        rayGeo,
-        new THREE.LineBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.45 })
-      );
-      group.add(rayLine);
-
-      group.visible = false;
-      scene.add(group);
-
-      return { group, joints, bones, connections, palmMesh, rayLine, skinMat };
-    }
-
-    function updateHorizonHand(handObj, handData, camera) {
-      if (!handData || !handData.detected || !handData.landmarks) {
-        handObj.group.visible = false;
-        return null;
-      }
-
-      handObj.group.visible = true;
-      const lm = handData.landmarks;
-
-      const camForward = new THREE.Vector3(0, 0, -1).applyQuaternion(camera.quaternion);
-      const camRight = new THREE.Vector3(1, 0, 0).applyQuaternion(camera.quaternion);
-      const camUp = new THREE.Vector3(0, 1, 0).applyQuaternion(camera.quaternion);
-
-      const worldPositions = lm.map((pt) => {
-        const dx = (0.5 - pt.x) * 2.2;
-        const dy = (0.5 - pt.y) * 1.6 - 0.15;
-        const dz = -1.35 - (pt.z * 2.2);
-
-        return camera.position.clone()
-          .addScaledVector(camRight, dx)
-          .addScaledVector(camUp, dy)
-          .addScaledVector(camForward, -dz);
-      });
-
-      for (let i = 0; i < 21; i++) {
-        handObj.joints[i].position.copy(worldPositions[i]);
-      }
-
-      handObj.connections.forEach(([a, b], idx) => {
-        const start = worldPositions[a];
-        const end = worldPositions[b];
-        const bone = handObj.bones[idx];
-        bone.position.copy(start);
-        bone.lookAt(end);
-        bone.scale.set(1, 1, start.distanceTo(end));
-      });
-
-      const palmCenter = worldPositions[0].clone().lerp(worldPositions[9], 0.5);
-      handObj.palmMesh.position.copy(palmCenter);
-      handObj.palmMesh.lookAt(worldPositions[9]);
-
-      handObj.rayLine.position.copy(worldPositions[8]);
-      const indexDir = worldPositions[8].clone().sub(worldPositions[6]).normalize();
-      handObj.rayLine.lookAt(worldPositions[8].clone().add(indexDir));
-
-      if (handData.pinching) {
-        handObj.skinMat.emissive.setHex(0x10b981);
-        handObj.skinMat.emissiveIntensity = 0.7;
-        handObj.joints[4].material.color.setHex(0x34d399);
-        handObj.joints[8].material.color.setHex(0x34d399);
-      } else {
-        handObj.skinMat.emissive.setHex(0x1d4ed8);
-        handObj.skinMat.emissiveIntensity = 0.35;
-        handObj.joints[4].material.color.setHex(0x38bdf8);
-        handObj.joints[8].material.color.setHex(0x38bdf8);
-      }
-
-      return worldPositions[4].clone().lerp(worldPositions[8], 0.5);
-    }
-
-    // =========================================================
-    // MODO 1: COMPUTADOR (WEBRTC)
-    // =========================================================
-    window.startPCMode = function() {
-      const code = Math.random().toString(36).substring(2, 6).toUpperCase();
-      document.getElementById('setup-status').innerText = 'Criando sala...';
-
-      peer = new Peer('EYE3D-' + code);
       peer.on('open', () => {
-        document.getElementById('setup-screen').style.display = 'none';
-        document.getElementById('pc-hud').style.display = 'block';
-        document.getElementById('pc-room-code').innerText = code;
-        init3DWorld();
+        statusEl.innerText = 'CÓDIGO DA SALA: ' + codigo;
       });
 
-      peer.on('connection', (connection) => {
-        conn = connection;
-        document.getElementById('pc-conn-status').innerText = 'Conectado';
-        document.getElementById('pc-conn-status').style.color = '#34d399';
-
-        conn.on('data', (data) => {
-          Object.assign(trackerState, data);
+      peer.on('connection', (c) => {
+        conn = c;
+        statusEl.innerText = 'Celular Conectado! Enviando ao PowerShell...';
+        conn.on('data', (dados) => {
+          dataEl.innerText = `Yaw: ${dados.yaw.toFixed(1)}° | Pitch: ${dados.pitch.toFixed(1)}°`;
+          // Envia para o servidor local do PowerShell na porta 8085
+          fetch('http://127.0.0', {
+            method: 'POST',
+            mode: 'no-cors',
+            body: JSON.stringify(dados)
+          }).catch(() => {});
         });
       });
-
-      peer.on('error', (err) => {
-        document.getElementById('setup-status').innerText = 'Erro: ' + err.type;
-      });
-    };
-
-    function init3DWorld() {
-      const scene = new THREE.Scene();
-      scene.background = new THREE.Color(0x070b14);
-      scene.fog = new THREE.Fog(0x070b14, 10, 38);
-
-      const camera = new THREE.PerspectiveCamera(68, window.innerWidth / window.innerHeight, 0.05, 100);
-      camera.position.set(0, 1.7, 3.2);
-
-      const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
-      renderer.setSize(window.innerWidth, window.innerHeight);
-      renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.5));
-      document.body.appendChild(renderer.domElement);
-
-      const ambient = new THREE.AmbientLight(0xffffff, 0.75);
-      const dirLight = new THREE.DirectionalLight(0x60a5fa, 1.3);
-      dirLight.position.set(4, 10, 6);
-      scene.add(ambient, dirLight);
-
-      const grid = new THREE.GridHelper(36, 36, 0x3b82f6, 0x1e293b);
-      scene.add(grid);
-
-      const floor = new THREE.Mesh(
-        new THREE.PlaneGeometry(36, 36),
-        new THREE.MeshBasicMaterial({ color: 0x090e1a })
-      );
-      floor.rotation.x = -Math.PI / 2;
-      floor.position.y = -0.01;
-      scene.add(floor);
-
-      const table = new THREE.Mesh(
-        new THREE.BoxGeometry(3.2, 0.08, 1.4),
-        new THREE.MeshLambertMaterial({ color: 0x1e293b })
-      );
-      table.position.set(0, 0.9, 1.4);
-      scene.add(table);
-
-      const grabbables = [];
-      const shapes = [
-        new THREE.BoxGeometry(0.24, 0.24, 0.24),
-        new THREE.OctahedronGeometry(0.18),
-        new THREE.TorusGeometry(0.14, 0.05, 12, 24),
-        new THREE.SphereGeometry(0.15, 16, 16)
-      ];
-      const palette = [0xf43f5e, 0x10b981, 0xf59e0b, 0xa855f7, 0x38bdf8];
-
-      for (let i = 0; i < 8; i++) {
-        const mat = new THREE.MeshLambertMaterial({ color: palette[i % palette.length] });
-        const obj = new THREE.Mesh(shapes[i % shapes.length], mat);
-        obj.position.set(-1.1 + i * 0.32, 1.15, 1.3 + (i % 2) * 0.25);
-        scene.add(obj);
-        grabbables.push(obj);
-      }
-
-      const leftHand3D = createHorizonHand(scene);
-      const rightHand3D = createHorizonHand(scene);
-
-      let grabbedLeft = null;
-      let grabbedRight = null;
-      let currentYaw = 0;
-      let currentPitch = 0;
-
-      window.addEventListener('resize', () => {
-        camera.aspect = window.innerWidth / window.innerHeight;
-        camera.updateProjectionMatrix();
-        renderer.setSize(window.innerWidth, window.innerHeight);
-      });
-
-      function handleHandGrab(handData, pinchPos, currentGrabbed) {
-        if (handData && handData.detected && handData.pinching && pinchPos) {
-          if (!currentGrabbed) {
-            let closest = null;
-            let minDist = 0.45;
-            for (const obj of grabbables) {
-              const d = obj.position.distanceTo(pinchPos);
-              if (d < minDist) {
-                minDist = d;
-                closest = obj;
-              }
-            }
-            currentGrabbed = closest;
-          }
-          if (currentGrabbed) {
-            currentGrabbed.position.lerp(pinchPos, 0.35);
-            currentGrabbed.rotation.y += 0.04;
-          }
-        } else {
-          if (currentGrabbed) {
-            currentGrabbed.position.y = Math.max(1.08, currentGrabbed.position.y);
-            currentGrabbed = null;
-          }
-        }
-        return currentGrabbed;
-      }
-
-      function animate() {
-        requestAnimationFrame(animate);
-
-        let targetYaw = 0;
-        let targetPitch = 0;
-
-        if (cameraControlMode === 'EYE') {
-          targetYaw = -trackerState.lookX * 1.35;
-          targetPitch = trackerState.lookY * 0.65;
-        } else if (cameraControlMode === 'LEFT_HAND' && trackerState.hands.Left.detected) {
-          const wrist = trackerState.hands.Left.landmarks[0];
-          targetYaw = (wrist.x - 0.5) * 2.8;
-          targetPitch = (0.5 - wrist.y) * 1.4;
-        } else if (cameraControlMode === 'RIGHT_HAND' && trackerState.hands.Right.detected) {
-          const wrist = trackerState.hands.Right.landmarks[0];
-          targetYaw = (wrist.x - 0.5) * 2.8;
-          targetPitch = (0.5 - wrist.y) * 1.4;
-        }
-
-        currentYaw += (targetYaw - currentYaw) * 0.12;
-        currentPitch += (targetPitch - currentPitch) * 0.12;
-
-        camera.rotation.order = 'YXZ';
-        camera.rotation.y = currentYaw;
-        camera.rotation.x = currentPitch;
-
-        const leftPinchPos = updateHorizonHand(leftHand3D, trackerState.hands.Left, camera);
-        const rightPinchPos = updateHorizonHand(rightHand3D, trackerState.hands.Right, camera);
-
-        grabbedLeft = handleHandGrab(trackerState.hands.Left, leftPinchPos, grabbedLeft);
-        grabbedRight = handleHandGrab(trackerState.hands.Right, rightPinchPos, grabbedRight);
-
-        grabbables.forEach((obj) => {
-          if (obj !== grabbedLeft && obj !== grabbedRight) {
-            obj.rotation.y += 0.008;
-          }
-        });
-
-        document.getElementById('pc-debug').innerHTML =
-          `Modo Camera: <b>${cameraControlMode}</b><br>` +
-          `Olhar: X=${trackerState.lookX.toFixed(2)} | Y=${trackerState.lookY.toFixed(2)}<br>` +
-          `Esq: ${trackerState.hands.Left.detected ? (trackerState.hands.Left.pinching ? 'Agarrando' : 'Ativa') : 'Fora'} | ` +
-          `Dir: ${trackerState.hands.Right.detected ? (trackerState.hands.Right.pinching ? 'Agarrando' : 'Ativa') : 'Fora'}`;
-
-        renderer.render(scene, camera);
-      }
-      animate();
     }
 
-    // =========================================================
-    // MODO 2: CELULAR DEITADO (WEBRTC + USB)
-    // =========================================================
-    let calibOffsetX = 0;
-    let calibOffsetY = 0;
-    let lastRawX = 0;
-    let lastRawY = 0;
+    // --- MODO CELULAR ---
+    function iniciarCelular() {
+      const codigo = document.getElementById('roomInput').value.trim().toUpperCase();
+      if (!codigo) return alert('Digite o código exibido no PC.');
 
-    window.calibrateCenter = function() {
-      calibOffsetX = lastRawX;
-      calibOffsetY = lastRawY;
-    };
-
-    window.startPhoneMode = async function() {
-      const code = document.getElementById('room-input').value.trim().toUpperCase();
-      if (code.length < 4) {
-        document.getElementById('setup-status').innerText = 'Digite o codigo de 4 letras do PC.';
-        return;
-      }
-
-      document.getElementById('setup-screen').style.display = 'none';
-      document.getElementById('phone-ui').style.display = 'flex';
+      document.getElementById('setup').style.display = 'none';
+      document.getElementById('panel').style.display = 'block';
+      statusEl.innerText = 'Conectando ao PC...';
 
       peer = new Peer();
       peer.on('open', () => {
-        conn = peer.connect('EYE3D-' + code);
-        conn.on('data', (msg) => {
-          if (msg && msg.cmd === 'CALIBRATE') window.calibrateCenter();
+        conn = peer.connect('VR-ROBLOX-' + codigo, { reliable: false });
+        conn.on('open', () => {
+          statusEl.innerText = 'Conectado ao PC!';
+          document.getElementById('btnVR').style.display = 'block';
         });
       });
+    }
 
-      await initMediaPipe();
-    };
+    async function ativarSensores() {
+      document.getElementById('btnVR').style.display = 'none';
 
-    async function initMediaPipe() {
-      const vision = await FilesetResolver.forVisionTasks(
-        'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/wasm'
-      );
+      // Tenta WebXR (Monado / Cardboard) primeiro
+      if (navigator.xr && await navigator.xr.isSessionSupported('immersive-vr')) {
+        try {
+          const session = await navigator.xr.requestSession('immersive-vr');
+          const refSpace = await session.requestReferenceSpace('local');
+          statusEl.innerText = 'Modo WebXR Ativo!';
 
-      const faceLandmarker = await FaceLandmarker.createFromOptions(vision, {
-        baseOptions: {
-          modelAssetPath: 'https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task',
-          delegate: 'GPU'
-        },
-        runningMode: 'VIDEO',
-        numFaces: 1
-      });
-
-      const handLandmarker = await HandLandmarker.createFromOptions(vision, {
-        baseOptions: {
-          modelAssetPath: 'https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task',
-          delegate: 'GPU'
-        },
-        runningMode: 'VIDEO',
-        numHands: 2
-      });
-
-      const video = document.getElementById('webcam-hidden');
-      const stream = await navigator.mediaDevices.getUserMedia({
-        video: { facingMode: 'user', width: { ideal: 640 }, height: { ideal: 480 } },
-        audio: false
-      });
-      video.srcObject = stream;
-      await video.play();
-
-      let lastVideoTime = -1;
-
-      function detectLoop() {
-        requestAnimationFrame(detectLoop);
-        if (video.currentTime === lastVideoTime) return;
-        lastVideoTime = video.currentTime;
-
-        const now = performance.now();
-        const faceRes = faceLandmarker.detectForVideo(video, now);
-        const handRes = handLandmarker.detectForVideo(video, now);
-
-        let lookX = 0, lookY = 0, symmetry = 0;
-
-        if (faceRes.faceLandmarks && faceRes.faceLandmarks.length > 0) {
-          const lm = faceRes.faceLandmarks[0];
-          const leftIris = lm[468];
-          const rightIris = lm[473];
-
-          const leftEyeRatioX = (leftIris.x - lm[33].x) / (lm[133].x - lm[33].x + 1e-5);
-          const rightEyeRatioX = (rightIris.x - lm[362].x) / (lm[263].x - lm[362].x + 1e-5);
-
-          const eyeDiff = Math.abs(leftEyeRatioX - rightEyeRatioX);
-          symmetry = Math.max(0, Math.min(1, 1 - eyeDiff * 3));
-
-          const avgEyeX = ((leftEyeRatioX + rightEyeRatioX) / 2 - 0.5) * -2.8;
-          const headYaw = ((lm[1].x - (lm[234].x + lm[454].x) / 2) / (lm[454].x - lm[234].x + 1e-5)) * -2.2;
-
-          const leftEyeRatioY = (leftIris.y - lm[159].y) / (lm[145].y - lm[159].y + 1e-5);
-          const rightEyeRatioY = (rightIris.y - lm[386].y) / (lm[374].y - lm[386].y + 1e-5);
-          const avgEyeY = (0.5 - (leftEyeRatioY + rightEyeRatioY) / 2) * 3.0;
-
-          lastRawX = avgEyeX * 0.65 + headYaw * 0.35;
-          lastRawY = avgEyeY;
-
-          lookX = Math.max(-1, Math.min(1, lastRawX - calibOffsetX));
-          lookY = Math.max(-1, Math.min(1, lastRawY - calibOffsetY));
+          function onXRFrame(time, frame) {
+            session.requestAnimationFrame(onXRFrame);
+            const pose = frame.getViewerPose(refSpace);
+            if (pose) {
+              const q = pose.transform.orientation;
+              const { yaw, pitch } = quaternionParaEuler(q);
+              enviarDados(yaw, pitch);
+            }
+          }
+          session.requestAnimationFrame(onXRFrame);
+          return;
+        } catch (e) {
+          console.log('WebXR falhou, usando fallback de giroscópio:', e);
         }
-
-        const handsPayload = {
-          Left: { detected: false, landmarks: null, pinching: false },
-          Right: { detected: false, landmarks: null, pinching: false }
-        };
-
-        if (handRes.landmarks && handRes.landmarks.length > 0) {
-          handRes.landmarks.forEach((lm, idx) => {
-            const rawLabel = handRes.handednesses[idx][0].categoryName;
-            const side = rawLabel === 'Left' ? 'Right' : 'Left';
-
-            const pinchDist = Math.hypot(lm[4].x - lm[8].x, lm[4].y - lm[8].y);
-            const isPinching = pinchDist < 0.065;
-
-            const compactLm = lm.map(p => ({
-              x: Number(p.x.toFixed(3)),
-              y: Number(p.y.toFixed(3)),
-              z: Number(p.z.toFixed(3))
-            }));
-
-            handsPayload[side] = {
-              detected: true,
-              landmarks: compactLm,
-              pinching: isPinching
-            };
-          });
-        }
-
-        document.getElementById('phone-metrics').innerHTML =
-          `Olhar: X=${lookX.toFixed(2)} | Y=${lookY.toFixed(2)} | Simetria: ${(symmetry * 100).toFixed(0)}%<br>` +
-          `Mao Esq: ${handsPayload.Left.detected ? 'Detectada' : '---'} | Mao Dir: ${handsPayload.Right.detected ? 'Detectada' : '---'}`;
-
-        const packet = {
-          lookX: Number(lookX.toFixed(3)),
-          lookY: Number(lookY.toFixed(3)),
-          symmetry: Number(symmetry.toFixed(2)),
-          hands: handsPayload
-        };
-
-        // Envia via WebRTC (se conectado)
-        if (conn && conn.open) conn.send(packet);
-        // Envia via USB WebSocket (se conectado)
-        if (usbSocket && usbSocket.readyState === WebSocket.OPEN) usbSocket.send(JSON.stringify(packet));
-        // Envia via BroadcastChannel (se mesmo host)
-        if (usbChannel) usbChannel.postMessage(packet);
       }
 
-      detectLoop();
+      // Fallback direto para sensores do celular (caso não use visão dividida)
+      statusEl.innerText = 'Modo Giroscópio Direto Ativo!';
+      window.addEventListener('deviceorientation', (e) => {
+        if (e.alpha !== null && e.beta !== null) {
+          // Ajustado para celular na horizontal (paisagem)
+          enviarDados(e.alpha, e.gamma);
+        }
+      });
+    }
+
+    function quaternionParaEuler(q) {
+      // Converte Quaternion do WebXR para ângulos Yaw (esquerda/direita) e Pitch (cima/baixo)
+      const sinp = 2 * (q.w * q.x - q.y * q.z);
+      const pitch = Math.abs(sinp) >= 1 ? Math.sign(sinp) * 90 : Math.asin(sinp) * (180 / Math.PI);
+      const siny = 2 * (q.w * q.y + q.x * q.z);
+      const cosy = 1 - 2 * (q.x * q.x + q.y * q.y);
+      const yaw = Math.atan2(siny, cosy) * (180 / Math.PI);
+      return { yaw, pitch };
+    }
+
+    function enviarDados(yaw, pitch) {
+      dataEl.innerText = `Yaw: ${yaw.toFixed(1)}° | Pitch: ${pitch.toFixed(1)}°`;
+      if (conn && conn.open) {
+        conn.send({ yaw, pitch });
+      }
     }
   </script>
 </body>
