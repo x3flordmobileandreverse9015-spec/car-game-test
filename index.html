@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-  <title>VR Bridge + Screen Hand Tracking</title>
+  <title>VR Bridge + Calibrated Screen Hand Tracking</title>
   <script src="https://cdn.jsdelivr.net/npm/@mediapipe/hands/hands.js" crossorigin="anonymous"></script>
   <style>
     * { box-sizing: border-box; }
@@ -20,6 +20,26 @@
     #topBar button { width: auto; padding: 8px 10px; font-size: 11px; margin: 0; }
     #statusBar { font-size: 12px; color: #00ff88; text-align: center; margin-top: 5px; padding: 0 10px; }
 
+    /* Center 5-Step Calibration Button on Phone */
+    #calibCenterBox {
+      position: fixed;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      z-index: 1000;
+      background: rgba(20, 20, 20, 0.92);
+      border: 2px solid #00aaff;
+      border-radius: 16px;
+      padding: 18px;
+      width: 260px;
+      text-align: center;
+      box-shadow: 0 0 25px rgba(0, 170, 255, 0.5);
+      display: none;
+    }
+    #calibStepText { font-size: 13px; color: #ffcc00; margin-bottom: 10px; font-weight: bold; }
+    #btnCalibStep { background: #00aaff; color: #000; font-size: 16px; padding: 14px; border-radius: 10px; margin-top: 0; }
+    #btnCalibStep:active { background: #00ff88; }
+
     .draggable { position: fixed; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-weight: bold; touch-action: none; text-align: center; }
     .dragging { border: 3px dashed #ffcc00 !important; box-shadow: 0 0 15px rgba(255, 204, 0, 0.6); z-index: 999; }
 
@@ -33,7 +53,7 @@
     #btnJump { width: 85px; height: 85px; background: rgba(255, 165, 0, 0.25); border: 2px solid #ffa500; color: #fff; font-size: 14px; right: 25px; bottom: 30px; }
     #btnJump:active { background: rgba(255, 165, 0, 0.7); }
     #usbGuide { background: #2b2200; border: 1px solid #ffcc00; color: #ffeb99; padding: 12px; border-radius: 8px; margin-top: 12px; font-size: 13px; text-align: left; display: none; }
-    #camPreview { position: fixed; top: 65px; right: 10px; width: 110px; height: 82px; border: 1px solid #00aaff; border-radius: 8px; opacity: 0.8; display: none; pointer-events: none; z-index: 5; }
+    #camPreview { position: fixed; top: 65px; right: 10px; width: 110px; height: 82px; border: 1px solid #00aaff; border-radius: 8px; opacity: 0.85; display: none; pointer-events: none; z-index: 5; }
   </style>
 </head>
 <body>
@@ -99,6 +119,12 @@
       <button id="btnModo" style="background:#444;" onclick="alternarOrientacao()">Landscape</button>
     </div>
     <div id="statusBar">Tip: Double-tap and hold any button or joystick to move it!</div>
+
+    <!-- 5-Step Calibration Overlay (Center of Phone Screen) -->
+    <div id="calibCenterBox">
+      <div id="calibStepText">Step 1/5: Point at CENTER of monitor</div>
+      <button id="btnCalibStep" onclick="registrarPassoCalibracao()">CALIBRATE (1/5)</button>
+    </div>
 
     <video id="camPreview" playsinline autoplay muted></video>
 
@@ -223,8 +249,8 @@
           }
           if (dados.doubleClick) {
             document.getElementById('pcData').innerText = 'Double-click sent: ' + dados.doubleClick.toUpperCase();
-          } else if (dados.screenHand) {
-            document.getElementById('pcData').innerText = `Blue Dot: X=${(dados.screenHand.x*100).toFixed(0)}% Y=${(dados.screenHand.y*100).toFixed(0)}%`;
+          } else if (dados.screenMouse) {
+            document.getElementById('pcData').innerText = `Mouse Cursor: X=${(dados.screenMouse.x*100).toFixed(0)}% Y=${(dados.screenMouse.y*100).toFixed(0)}%`;
           }
           fetch(localUrl, {
             method: 'POST',
@@ -250,7 +276,7 @@
 
     function atualizarBotaoScreenPC() {
       const btn = document.getElementById('btnPcScreenTrack');
-      btn.innerText = screenTrackActive ? 'Screen Hand Tracking: ON (Blue Dot Active)' : 'Screen Hand Tracking: OFF';
+      btn.innerText = screenTrackActive ? 'Screen Hand Tracking: ON (Mouse Controlled)' : 'Screen Hand Tracking: OFF';
       btn.style.background = screenTrackActive ? '#28a745' : '#0088cc';
     }
 
@@ -298,17 +324,38 @@
       });
     }
 
-    // --- SCREEN HAND TRACKING (CLASSIC MEDIAPIPE HANDS - RELIABLE ON MOBILE) ---
+    // --- 5-STEP CALIBRATED SCREEN HAND TRACKING (CONTROLS REAL PC MOUSE + DISABLES VR CAM) ---
     let mpHands = null;
     let screenVideo = null;
     let fingerClosed = false;
     let lastClickTime = 0;
     let processingFrame = false;
 
+    // Calibration state
+    let calibStep = 0; // 1=Center, 2=Top-Center, 3=Bottom-Center, 4=Left-Center, 5=Right-Center, 6=Done
+    let currentRawTip = null;
+    let calibData = {
+      center: { x: 0.5, y: 0.5 },
+      top:    { x: 0.5, y: 0.2 },
+      bottom: { x: 0.5, y: 0.8 },
+      left:   { x: 0.2, y: 0.5 },
+      right:  { x: 0.8, y: 0.5 }
+    };
+
+    const stepPrompts = [
+      '',
+      '1/5: Point at CENTER of monitor & tap Calibrate',
+      '2/5: Point at TOP-MIDDLE edge & tap Calibrate',
+      '3/5: Point at BOTTOM-MIDDLE edge & tap Calibrate',
+      '4/5: Point at LEFT-MIDDLE edge & tap Calibrate',
+      '5/5: Point at RIGHT-MIDDLE edge & tap Calibrate'
+    ];
+
     async function toggleScreenTracking(fromPC = false) {
       screenTrackActive = !screenTrackActive;
       const btn = document.getElementById('btnScreenTrack');
       const preview = document.getElementById('camPreview');
+      const calibBox = document.getElementById('calibCenterBox');
       const st = document.getElementById('statusBar');
 
       btn.innerText = screenTrackActive ? 'Screen Hand Track: ON' : 'Screen Hand Track: OFF';
@@ -325,16 +372,35 @@
 
       if (!screenTrackActive) {
         preview.style.display = 'none';
-        st.innerText = 'Screen Hand Tracking turned OFF.';
+        calibBox.style.display = 'none';
+        calibStep = 0;
+        st.innerText = 'Screen Tracking OFF. VR Camera tracking re-enabled!';
+        st.style.color = '#00ff88';
         return;
       }
 
-      st.innerText = 'Starting camera & Hand Tracking...';
+      // Start 5-step calibration and center the PC mouse immediately
+      calibStep = 1;
+      calibBox.style.display = 'block';
+      document.getElementById('calibStepText').innerText = stepPrompts[1];
+      document.getElementById('btnCalibStep').innerText = 'CALIBRATE (1/5)';
+
+      if (conn && conn.open) {
+        conn.send({ centerMouse: true });
+      }
+      fetch(localUrl, {
+        method: 'POST',
+        mode: 'no-cors',
+        body: JSON.stringify({ centerMouse: true })
+      }).catch(() => {});
+
+      st.innerText = 'VR Camera paused. Follow the 5 calibration steps in the center!';
       st.style.color = '#ffcc00';
 
       try {
+        // Uses front camera ('user') since pointing toward the camera detected reliably
         const stream = await navigator.mediaDevices.getUserMedia({
-          video: { facingMode: 'environment', width: { ideal: 320 }, height: { ideal: 240 } }
+          video: { facingMode: 'user', width: { ideal: 320 }, height: { ideal: 240 } }
         });
         preview.srcObject = stream;
         await preview.play();
@@ -357,16 +423,75 @@
           mpHands.onResults(onHandResults);
         }
 
-        st.innerText = 'Point your finger at the monitor! Close & open finger to click.';
-        st.style.color = '#00ff88';
         loopScreenHandTrack();
       } catch (e) {
-        st.innerText = 'Hand Tracking error: ' + e.message;
+        st.innerText = 'Camera error: ' + e.message;
         st.style.color = '#ff5555';
         screenTrackActive = false;
+        calibBox.style.display = 'none';
         btn.innerText = 'Screen Hand Track: OFF';
         btn.style.background = '#0088cc';
       }
+    }
+
+    function registrarPassoCalibracao() {
+      if (!currentRawTip) {
+        document.getElementById('calibStepText').innerText = 'Hand not seen! Show your finger to camera & tap again.';
+        return;
+      }
+
+      if (calibStep === 1) calibData.center = { ...currentRawTip };
+      if (calibStep === 2) calibData.top    = { ...currentRawTip };
+      if (calibStep === 3) calibData.bottom = { ...currentRawTip };
+      if (calibStep === 4) calibData.left   = { ...currentRawTip };
+      if (calibStep === 5) calibData.right  = { ...currentRawTip };
+
+      // Keep PC mouse centered during every calibration step
+      if (conn && conn.open) {
+        conn.send({ centerMouse: true });
+      }
+
+      calibStep++;
+
+      if (calibStep <= 5) {
+        document.getElementById('calibStepText').innerText = stepPrompts[calibStep];
+        document.getElementById('btnCalibStep').innerText = `CALIBRATE (${calibStep}/5)`;
+      } else {
+        // All 5 steps done: hide center calibrate button and start full 2D mapped mouse tracking
+        document.getElementById('calibCenterBox').style.display = 'none';
+        document.getElementById('statusBar').innerText = 'Calibrated! Move finger to control PC mouse; close & open to click!';
+        document.getElementById('statusBar').style.color = '#00ff88';
+      }
+    }
+
+    function mapCalibratedCoordinates(rawX, rawY) {
+      // Bilinear / piecewise linear mapping using Center + Top/Bottom + Left/Right edges
+      // Automatically interpolates all 4 diagonal corners!
+      const cx = calibData.center.x;
+      const cy = calibData.center.y;
+
+      let normX = 0.5;
+      if (rawX <= cx) {
+        const spanLeft = cx - calibData.left.x;
+        normX = spanLeft !== 0 ? 0.5 - 0.5 * ((cx - rawX) / spanLeft) : 0.5;
+      } else {
+        const spanRight = calibData.right.x - cx;
+        normX = spanRight !== 0 ? 0.5 + 0.5 * ((rawX - cx) / spanRight) : 0.5;
+      }
+
+      let normY = 0.5;
+      if (rawY <= cy) {
+        const spanTop = cy - calibData.top.y;
+        normY = spanTop !== 0 ? 0.5 - 0.5 * ((cy - rawY) / spanTop) : 0.5;
+      } else {
+        const spanBottom = calibData.bottom.y - cy;
+        normY = spanBottom !== 0 ? 0.5 + 0.5 * ((rawY - cy) / spanBottom) : 0.5;
+      }
+
+      return {
+        x: Math.min(1, Math.max(0, normX)),
+        y: Math.min(1, Math.max(0, normY))
+      };
     }
 
     function onHandResults(results) {
@@ -379,28 +504,32 @@
         const pip = lm[6];   // Index middle joint
         const wrist = lm[0]; // Wrist
 
-        const normX = Math.min(1, Math.max(0, tip.x));
-        const normY = Math.min(1, Math.max(0, tip.y));
+        currentRawTip = { x: tip.x, y: tip.y };
 
-        const distTip = Math.hypot(tip.x - wrist.x, tip.y - wrist.y);
-        const distPip = Math.hypot(pip.x - wrist.x, pip.y - wrist.y);
-        const isClosedNow = distTip < distPip * 0.95;
+        // Only send mouse movement after all 5 calibration steps finish
+        if (calibStep > 5) {
+          const mapped = mapCalibratedCoordinates(tip.x, tip.y);
 
-        let triggerClick = false;
-        if (fingerClosed && !isClosedNow && (Date.now() - lastClickTime > 300)) {
-          triggerClick = true;
-          lastClickTime = Date.now();
-        }
-        fingerClosed = isClosedNow;
+          const distTip = Math.hypot(tip.x - wrist.x, tip.y - wrist.y);
+          const distPip = Math.hypot(pip.x - wrist.x, pip.y - wrist.y);
+          const isClosedNow = distTip < distPip * 0.95;
 
-        if (conn && conn.open) {
-          conn.send({
-            screenHand: {
-              x: normX,
-              y: normY,
-              click: triggerClick
-            }
-          });
+          let triggerClick = false;
+          if (fingerClosed && !isClosedNow && (Date.now() - lastClickTime > 300)) {
+            triggerClick = true;
+            lastClickTime = Date.now();
+          }
+          fingerClosed = isClosedNow;
+
+          if (conn && conn.open) {
+            conn.send({
+              screenMouse: {
+                x: mapped.x,
+                y: mapped.y,
+                click: triggerClick
+              }
+            });
+          }
         }
       }
     }
@@ -445,7 +574,7 @@
         video.srcObject = stream;
 
         setInterval(() => {
-          if (video.readyState < 2) return;
+          if (video.readyState < 2 || screenTrackActive) return;
           ctx.drawImage(video, 0, 0, 32, 32);
           const pixels = ctx.getImageData(0, 0, 32, 32).data;
           let totalBrightness = 0;
@@ -464,6 +593,7 @@
     }
 
     function atualizarStatusDedo() {
+      if (screenTrackActive) return;
       const st = document.getElementById('statusBar');
       if (dedoPerto) {
         st.innerText = 'Finger detected (NEAR): Tracking ACTIVE!';
@@ -474,7 +604,7 @@
       }
     }
 
-    // --- GYROSCOPE ---
+    // --- GYROSCOPE (AUTOMATICALLY PAUSED WHEN SCREEN TRACKING IS ON) ---
     function ativarGiroscopio() {
       document.getElementById('btnVR').style.display = 'none';
       let sensorNativo = false;
@@ -484,7 +614,7 @@
           const gyro = new Gyroscope({ frequency: 60 });
           gyro.addEventListener('reading', () => {
             sensorNativo = true;
-            if (cameraPausada) return;
+            if (cameraPausada || screenTrackActive) return;
             if (usarProximidade && !dedoPerto) return;
             let dx = modoDeitado ? -gyro.x : -gyro.y;
             let dy = modoDeitado ?  gyro.y : -gyro.x;
@@ -495,7 +625,7 @@
       }
 
       window.addEventListener('devicemotion', (e) => {
-        if (sensorNativo || !e.rotationRate || cameraPausada) return;
+        if (sensorNativo || !e.rotationRate || cameraPausada || screenTrackActive) return;
         if (usarProximidade && !dedoPerto) return;
         const r = e.rotationRate;
         let dx = modoDeitado ? -(r.alpha || 0) : -(r.gamma || 0);
