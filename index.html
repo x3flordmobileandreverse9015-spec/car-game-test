@@ -1,9 +1,9 @@
 <!DOCTYPE html>
-<html lang="pt-BR">
+<html lang="en">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-  <title>Controle VR + Half Ragdoll</title>
+  <title>VR + Half Ragdoll Controller</title>
   <style>
     * { box-sizing: border-box; }
     body { font-family: sans-serif; background: #121212; color: #fff; margin: 0; padding: 15px; width: 100vw; height: 100vh; overflow-y: auto; }
@@ -37,69 +37,69 @@
 <body>
 
   <div class="card" id="setup">
-    <h3 style="margin-top:0;">Ponte VR &rarr; Roblox</h3>
-    <p id="libStatus" style="color:#ffcc00; font-size:13px;">Carregando conexão...</p>
+    <h3 style="margin-top:0;">VR Bridge &rarr; Roblox</h3>
+    <p id="libStatus" style="color:#ffcc00; font-size:13px;">Loading connection engine...</p>
 
-    <button id="btnPC" disabled onclick="iniciarPC()">1. Sou o PC (Criar Sala)</button>
-    <button style="background:#6f42c1;" onclick="conectarPorCaboPC()">Conectar por Celular (Abrir File Explorer)</button>
+    <button id="btnPC" disabled onclick="iniciarPC()">1. I am the PC (Create Room)</button>
+    <button style="background:#6f42c1;" onclick="conectarPorCaboPC()">Connect via Phone (Open File Explorer)</button>
     
     <div id="usbGuide">
-      <strong>Passo a passo no Windows:</strong><br>
-      1. O File Explorer será aberto na janela do sistema.<br>
-      2. No menu esquerdo ou na barra, clique em <strong>Este Computador</strong> e abra o ícone do seu <strong>Celular</strong> para confirmar a conexão USB.<br>
-      3. No celular, ative <strong>Ancoragem USB (Tethering)</strong> nas configurações de rede para latência mínima.
+      <strong>Windows Step-by-Step:</strong><br>
+      1. File Explorer will open on your system.<br>
+      2. On the left sidebar or address bar, click <strong>This PC</strong> and open your <strong>Phone</strong> icon to verify the USB connection.<br>
+      3. On your phone, enable <strong>USB Tethering</strong> in network settings for near-zero latency.
     </div>
 
     <label class="toggle-box">
       <input type="checkbox" id="chkProximity">
       <div>
-        <strong style="color:#ffcc00; font-size:13px;">PAUSAR TRACKING SE DEDO SAIR DA CÂMERA</strong><br>
-        <span style="font-size:11px; color:#ccc;">(Sensor de Proximidade / Câmera Frontal): só envia movimento enquanto o dedo estiver cobrindo a parte frontal (perto); se detectar distante, pausa o tracking.</span>
+        <strong style="color:#ffcc00; font-size:13px;">PAUSE TRACKING IF FINGER LEAVES CAMERA</strong><br>
+        <span style="font-size:11px; color:#ccc;">(Proximity Sensor / Front Camera): only sends head tracking while your finger covers the front sensor (near); pauses when far.</span>
       </div>
     </label>
 
     <hr style="border-color: #333; margin: 15px 0;">
 
-    <input type="text" id="roomInput" placeholder="CÓDIGO DA SALA" maxlength="5">
-    <button id="btnCel" disabled onclick="iniciarCelular()">2. Sou o Celular (Conectar)</button>
+    <input type="text" id="roomInput" placeholder="ROOM CODE" maxlength="5">
+    <button id="btnCel" disabled onclick="iniciarCelular()">2. I am the Phone (Connect)</button>
 
     <label class="toggle-box">
       <input type="checkbox" id="chkRagdoll">
       <div>
-        <strong style="color:#00ff88; font-size:13px;">EXCLUSIVO PARA CERTOS JOGOS ROBLOX</strong><br>
-        <span style="font-size:11px; color:#ccc;">Modo Half Ragdoll: adiciona 2 joysticks extras (Mão Esq = segura Clique Esq + arrasta; Mão Dir = segura Clique Dir + arrasta).</span>
+        <strong style="color:#00ff88; font-size:13px;">EXCLUSIVE FOR CERTAIN ROBLOX GAMES</strong><br>
+        <span style="font-size:11px; color:#ccc;">Half Ragdoll Mode: adds 2 extra joysticks (Left Hand = holds Left Click + drags; Right Hand = holds Right Click + drags) without interfering with camera movement.</span>
       </div>
     </label>
   </div>
 
   <div class="card" id="pcPanel" style="display:none;">
     <h2 id="pcCode" style="color:#00ff88;">...</h2>
-    <p id="pcStatus">Aguardando celular...</p>
-    <div id="pcData" style="font-family:monospace; color:#00e5ff; font-size:14px;">Pronto</div>
+    <p id="pcStatus">Waiting for phone...</p>
+    <div id="pcData" style="font-family:monospace; color:#00e5ff; font-size:14px;">Ready</div>
   </div>
 
   <div id="celPanel" style="display:none;">
     <div id="topBar">
-      <button id="btnVR" style="background:#28a745;" onclick="ativarGiroscopio()">Ativar Câmera VR</button>
-      <button style="background:#ff9800; color:#000;" onclick="calibrarCentro()">Calibrar Centro</button>
-      <button id="btnModo" style="background:#444;" onclick="alternarOrientacao()">Deitado (VR)</button>
+      <button id="btnVR" style="background:#28a745;" onclick="ativarGiroscopio()">Enable VR Camera</button>
+      <button style="background:#ff9800; color:#000;" onclick="calibrarCentro()">Recenter</button>
+      <button id="btnModo" style="background:#444;" onclick="alternarOrientacao()">Landscape (VR)</button>
     </div>
-    <div id="statusBar">Dica: Dê 2 toques e segure em um botão para movê-lo!</div>
+    <div id="statusBar">Tip: Double-tap and hold any button or joystick to move it!</div>
 
     <div id="joyMove" class="draggable joy-base" style="left: 25px; bottom: 30px;">
-      <span class="joy-label">ANDAR (WASD)</span>
+      <span class="joy-label">MOVE (WASD)</span>
       <div class="joy-stick"></div>
     </div>
 
-    <div id="btnJump" class="draggable">PULAR</div>
+    <div id="btnJump" class="draggable">JUMP</div>
 
     <div id="joyHandL" class="draggable hand-base" style="display:none; left: 165px; bottom: 25px;">
-      <span class="joy-label" style="color:#00ff88;">MÃO ESQ</span>
+      <span class="joy-label" style="color:#00ff88;">LEFT HAND</span>
       <div class="hand-stick"></div>
     </div>
 
     <div id="joyHandR" class="draggable hand-base" style="display:none; right: 125px; bottom: 25px;">
-      <span class="joy-label" style="color:#00ff88;">MÃO DIR</span>
+      <span class="joy-label" style="color:#00ff88;">RIGHT HAND</span>
       <div class="hand-stick"></div>
     </div>
   </div>
@@ -116,14 +116,14 @@
 
     function carregarPeerJS(index) {
       if (index >= cdns.length) {
-        document.getElementById('libStatus').innerText = 'Falha ao carregar PeerJS. Verifique a internet.';
+        document.getElementById('libStatus').innerText = 'Failed to load PeerJS. Check your internet connection.';
         document.getElementById('libStatus').style.color = '#ff5555';
         return;
       }
       const s = document.createElement('script');
       s.src = cdns[index];
       s.onload = () => {
-        document.getElementById('libStatus').innerText = 'Motor pronto!';
+        document.getElementById('libStatus').innerText = 'Engine ready!';
         document.getElementById('libStatus').style.color = '#00ff88';
         document.getElementById('btnPC').disabled = false;
         document.getElementById('btnCel').disabled = false;
@@ -149,7 +149,6 @@
 
     async function conectarPorCaboPC() {
       document.getElementById('usbGuide').style.display = 'block';
-      // Aciona o seletor nativo do Windows (File Explorer) e pede ao servidor local para abrir "Este Computador"
       fetch(localUrl, {
         method: 'POST',
         mode: 'no-cors',
@@ -169,18 +168,18 @@
 
     function alternarOrientacao() {
       modoDeitado = !modoDeitado;
-      document.getElementById('btnModo').innerText = modoDeitado ? 'Deitado (VR)' : 'Em Pé';
+      document.getElementById('btnModo').innerText = modoDeitado ? 'Landscape (VR)' : 'Portrait';
     }
 
     function calibrarCentro() {
       cameraPausada = true;
       handDelta = { hx: 0, hy: 0, hand: 'none' };
       const st = document.getElementById('statusBar');
-      st.innerText = 'Centro calibrado com o monitor!';
+      st.innerText = 'Center calibrated with monitor!';
       st.style.color = '#00e5ff';
       setTimeout(() => {
         cameraPausada = false;
-        st.innerText = 'Câmera alinhada! (2 toques + segurar para mover botões)';
+        st.innerText = 'Camera aligned! (Double-tap + hold to drag controls)';
         st.style.color = '#00ff88';
       }, 350);
     }
@@ -193,18 +192,17 @@
       peer = new Peer('VR-ROBLOX-' + codigo);
 
       peer.on('open', () => {
-        document.getElementById('pcCode').innerText = 'CÓDIGO: ' + codigo;
+        document.getElementById('pcCode').innerText = 'ROOM CODE: ' + codigo;
       });
 
       peer.on('error', (err) => {
-        document.getElementById('pcStatus').innerText = 'Erro PeerJS: ' + err.type;
+        document.getElementById('pcStatus').innerText = 'PeerJS Error: ' + err.type;
         document.getElementById('pcStatus').style.color = '#ff5555';
       });
 
       peer.on('connection', (c) => {
         conn = c;
-        document.getElementById('pcStatus').innerText = 'Celular Conectado!';
-        // Envia a configuração escolhida no PC para o celular
+        document.getElementById('pcStatus').innerText = 'Phone Connected!';
         conn.on('open', () => {
           conn.send({ configProximity: proxAtivo });
         });
@@ -213,7 +211,7 @@
         }
 
         conn.on('data', (dados) => {
-          document.getElementById('pcData').innerText = 'Recebendo dados em tempo real...';
+          document.getElementById('pcData').innerText = 'Receiving real-time tracking data...';
           fetch(localUrl, {
             method: 'POST',
             mode: 'no-cors',
@@ -225,7 +223,7 @@
 
     function iniciarCelular() {
       const codigo = document.getElementById('roomInput').value.trim().toUpperCase();
-      if (!codigo) return alert('Digite o código exibido no PC.');
+      if (!codigo) return alert('Enter the room code shown on your PC.');
 
       const modoRagdoll = document.getElementById('chkRagdoll').checked;
       usarProximidade = document.getElementById('chkProximity').checked;
@@ -242,7 +240,7 @@
       peer.on('open', () => {
         conn = peer.connect('VR-ROBLOX-' + codigo, { reliable: false });
         conn.on('open', () => {
-          document.getElementById('statusBar').innerText = 'Conectado! Ative a câmera VR acima.';
+          document.getElementById('statusBar').innerText = 'Connected! Tap Enable VR Camera above.';
           iniciarControles();
           if (usarProximidade) iniciarDetectorProximidade();
         });
@@ -255,19 +253,17 @@
       });
 
       peer.on('error', (err) => {
-        document.getElementById('statusBar').innerText = 'Erro de conexão: ' + err.type;
+        document.getElementById('statusBar').innerText = 'Connection error: ' + err.type;
         document.getElementById('statusBar').style.color = '#ff5555';
       });
     }
 
-    // --- DETECTOR DE PROXIMIDADE (SENSOR NATIVO + CÂMERA FRONTAL COBERTA PELO DEDO) ---
     async function iniciarDetectorProximidade() {
       const st = document.getElementById('statusBar');
       dedoPerto = false;
-      st.innerText = 'Modo Proximidade: Cubra a câmera frontal com o dedo para ativar o tracking!';
+      st.innerText = 'Proximity Mode: Cover the front camera with your finger to activate tracking!';
       st.style.color = '#ffcc00';
 
-      // 1. Tenta Sensor de Proximidade nativo do celular
       if ('ProximitySensor' in window) {
         try {
           const prox = new ProximitySensor();
@@ -280,7 +276,6 @@
         } catch (e) {}
       }
 
-      // 2. Fallback inteligente: mede luminosidade na câmera frontal (quando o dedo tapa a lente, fica escuro/avermelhado)
       try {
         const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user', width: 32, height: 32 } });
         const video = document.getElementById('frontCam');
@@ -292,31 +287,30 @@
           if (video.readyState < 2) return;
           ctx.drawImage(video, 0, 0, 32, 32);
           const pixels = ctx.getImageData(0, 0, 32, 32).data;
-          let brilhoTotal = 0;
+          let totalBrightness = 0;
           for (let i = 0; i < pixels.length; i += 4) {
-            brilhoTotal += (pixels[i] + pixels[i+1] + pixels[i+2]) / 3;
+            totalBrightness += (pixels[i] + pixels[i+1] + pixels[i+2]) / 3;
           }
-          const brilhoMedio = brilhoTotal / (pixels.length / 4);
-          // Brilho abaixo de 38 indica que o dedo está cobrindo a câmera frontal (perto)
-          const novoEstado = brilhoMedio < 38;
-          if (novoEstado !== dedoPerto) {
-            dedoPerto = novoEstado;
+          const avgBrightness = totalBrightness / (pixels.length / 4);
+          const newState = avgBrightness < 38;
+          if (newState !== dedoPerto) {
+            dedoPerto = newState;
             atualizarStatusDedo();
           }
         }, 120);
       } catch (e) {
         dedoPerto = true;
-        st.innerText = 'Permissão de câmera negada: tracking liberado normalmente.';
+        st.innerText = 'Camera permission denied: tracking enabled normally.';
       }
     }
 
     function atualizarStatusDedo() {
       const st = document.getElementById('statusBar');
       if (dedoPerto) {
-        st.innerText = 'Dedo detectado (PERTO): Tracking ATIVO!';
+        st.innerText = 'Finger detected (NEAR): Tracking ACTIVE!';
         st.style.color = '#00ff88';
       } else {
-        st.innerText = 'Distante (sem dedo na câmera): Tracking PAUSADO!';
+        st.innerText = 'Far (no finger on camera): Tracking PAUSED!';
         st.style.color = '#ff5555';
       }
     }
@@ -359,32 +353,32 @@
 
     function iniciarControles() {
       configurarJoystick('joyMove', (nx, ny) => {
-        const limiar = 0.35;
-        const novasTeclas = {
-          W: ny < -limiar,
-          S: ny > limiar,
-          A: nx < -limiar,
-          D: nx > limiar,
+        const threshold = 0.35;
+        const newKeys = {
+          W: ny < -threshold,
+          S: ny > threshold,
+          A: nx < -threshold,
+          D: nx > threshold,
           SPACE: keysState.SPACE
         };
-        if (JSON.stringify(novasTeclas) !== JSON.stringify(keysState)) {
-          keysState = novasTeclas;
+        if (JSON.stringify(newKeys) !== JSON.stringify(keysState)) {
+          keysState = newKeys;
           if (conn && conn.open) conn.send({ keys: keysState });
         }
       });
 
-      configurarJoystick('joyHandL', (nx, ny, ativo) => {
-        maoAtiva = ativo;
-        handDelta = { hx: nx, hy: ny, hand: ativo ? 'left' : 'none' };
-        if (!ativo && conn && conn.open) {
+      configurarJoystick('joyHandL', (nx, ny, active) => {
+        maoAtiva = active;
+        handDelta = { hx: nx, hy: ny, hand: active ? 'left' : 'none' };
+        if (!active && conn && conn.open) {
           conn.send({ handRelease: 'left' });
         }
       });
 
-      configurarJoystick('joyHandR', (nx, ny, ativo) => {
-        maoAtiva = ativo;
-        handDelta = { hx: nx, hy: ny, hand: ativo ? 'right' : 'none' };
-        if (!ativo && conn && conn.open) {
+      configurarJoystick('joyHandR', (nx, ny, active) => {
+        maoAtiva = active;
+        handDelta = { hx: nx, hy: ny, hand: active ? 'right' : 'none' };
+        if (!active && conn && conn.open) {
           conn.send({ handRelease: 'right' });
         }
       });
@@ -410,14 +404,14 @@
         const t = e.changedTouches[0];
         touchId = t.identifier;
 
-        const agora = Date.now();
-        if (agora - lastTap < 300) {
+        const now = Date.now();
+        if (now - lastTap < 300) {
           dragMode = true;
           base.classList.add('dragging');
         } else {
           callback(0, 0, true);
         }
-        lastTap = agora;
+        lastTap = now;
       }, { passive: false });
 
       base.addEventListener('touchmove', (e) => {
@@ -478,15 +472,15 @@
         const t = e.changedTouches[0];
         touchId = t.identifier;
 
-        const agora = Date.now();
-        if (agora - lastTap < 300) {
+        const now = Date.now();
+        if (now - lastTap < 300) {
           dragMode = true;
           btn.classList.add('dragging');
         } else {
           keysState.SPACE = true;
           if (conn && conn.open) conn.send({ keys: keysState });
         }
-        lastTap = agora;
+        lastTap = now;
       }, { passive: false });
 
       btn.addEventListener('touchmove', (e) => {
