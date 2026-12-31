@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-  <title>VR Bridge + Calibrated Screen Hand Tracking</title>
+  <title>VR Bridge + Calibrated Rear Camera Hand Tracking</title>
   <script src="https://cdn.jsdelivr.net/npm/@mediapipe/hands/hands.js" crossorigin="anonymous"></script>
   <style>
     * { box-sizing: border-box; }
@@ -324,14 +324,14 @@
       });
     }
 
-    // --- 5-STEP CALIBRATED SCREEN HAND TRACKING (CONTROLS REAL PC MOUSE + DISABLES VR CAM) ---
+    // --- 5-STEP CALIBRATED REAR CAMERA HAND TRACKING ---
     let mpHands = null;
     let screenVideo = null;
+    let rearStream = null;
     let fingerClosed = false;
     let lastClickTime = 0;
     let processingFrame = false;
 
-    // Calibration state
     let calibStep = 0; // 1=Center, 2=Top-Center, 3=Bottom-Center, 4=Left-Center, 5=Right-Center, 6=Done
     let currentRawTip = null;
     let calibData = {
@@ -374,12 +374,15 @@
         preview.style.display = 'none';
         calibBox.style.display = 'none';
         calibStep = 0;
+        if (rearStream) {
+          rearStream.getTracks().forEach(t => t.stop());
+          rearStream = null;
+        }
         st.innerText = 'Screen Tracking OFF. VR Camera tracking re-enabled!';
         st.style.color = '#00ff88';
         return;
       }
 
-      // Start 5-step calibration and center the PC mouse immediately
       calibStep = 1;
       calibBox.style.display = 'block';
       document.getElementById('calibStepText').innerText = stepPrompts[1];
@@ -394,15 +397,22 @@
         body: JSON.stringify({ centerMouse: true })
       }).catch(() => {});
 
-      st.innerText = 'VR Camera paused. Follow the 5 calibration steps in the center!';
+      st.innerText = 'Rear Camera active! Follow the 5 calibration steps in the center.';
       st.style.color = '#ffcc00';
 
       try {
-        // Uses front camera ('user') since pointing toward the camera detected reliably
-        const stream = await navigator.mediaDevices.getUserMedia({
-          video: { facingMode: 'user', width: { ideal: 320 }, height: { ideal: 240 } }
-        });
-        preview.srcObject = stream;
+        // Forces REAR camera ('environment')
+        try {
+          rearStream = await navigator.mediaDevices.getUserMedia({
+            video: { facingMode: { exact: 'environment' }, width: { ideal: 320 }, height: { ideal: 240 } }
+          });
+        } catch (errExact) {
+          rearStream = await navigator.mediaDevices.getUserMedia({
+            video: { facingMode: 'environment', width: { ideal: 320 }, height: { ideal: 240 } }
+          });
+        }
+
+        preview.srcObject = rearStream;
         await preview.play();
         preview.style.display = 'block';
         screenVideo = preview;
@@ -425,7 +435,7 @@
 
         loopScreenHandTrack();
       } catch (e) {
-        st.innerText = 'Camera error: ' + e.message;
+        st.innerText = 'Rear camera error: ' + e.message;
         st.style.color = '#ff5555';
         screenTrackActive = false;
         calibBox.style.display = 'none';
@@ -436,7 +446,7 @@
 
     function registrarPassoCalibracao() {
       if (!currentRawTip) {
-        document.getElementById('calibStepText').innerText = 'Hand not seen! Show your finger to camera & tap again.';
+        document.getElementById('calibStepText').innerText = 'Hand not seen by rear cam! Hold finger in front of rear camera & tap again.';
         return;
       }
 
@@ -446,7 +456,6 @@
       if (calibStep === 4) calibData.left   = { ...currentRawTip };
       if (calibStep === 5) calibData.right  = { ...currentRawTip };
 
-      // Keep PC mouse centered during every calibration step
       if (conn && conn.open) {
         conn.send({ centerMouse: true });
       }
@@ -457,16 +466,13 @@
         document.getElementById('calibStepText').innerText = stepPrompts[calibStep];
         document.getElementById('btnCalibStep').innerText = `CALIBRATE (${calibStep}/5)`;
       } else {
-        // All 5 steps done: hide center calibrate button and start full 2D mapped mouse tracking
         document.getElementById('calibCenterBox').style.display = 'none';
-        document.getElementById('statusBar').innerText = 'Calibrated! Move finger to control PC mouse; close & open to click!';
+        document.getElementById('statusBar').innerText = 'Calibrated! Move finger in front of rear cam; close & open to click!';
         document.getElementById('statusBar').style.color = '#00ff88';
       }
     }
 
     function mapCalibratedCoordinates(rawX, rawY) {
-      // Bilinear / piecewise linear mapping using Center + Top/Bottom + Left/Right edges
-      // Automatically interpolates all 4 diagonal corners!
       const cx = calibData.center.x;
       const cy = calibData.center.y;
 
@@ -500,13 +506,12 @@
 
       if (results.multiHandLandmarks && results.multiHandLandmarks.length > 0) {
         const lm = results.multiHandLandmarks[0];
-        const tip = lm[8];   // Index fingertip
-        const pip = lm[6];   // Index middle joint
-        const wrist = lm[0]; // Wrist
+        const tip = lm[8];
+        const pip = lm[6];
+        const wrist = lm[0];
 
         currentRawTip = { x: tip.x, y: tip.y };
 
-        // Only send mouse movement after all 5 calibration steps finish
         if (calibStep > 5) {
           const mapped = mapCalibratedCoordinates(tip.x, tip.y);
 
