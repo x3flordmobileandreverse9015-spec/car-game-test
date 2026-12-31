@@ -20,7 +20,6 @@
     #topBar button { width: auto; padding: 8px 10px; font-size: 11px; margin: 0; }
     #statusBar { font-size: 12px; color: #00ff88; text-align: center; margin-top: 5px; padding: 0 10px; }
 
-    /* Center 5-Step Calibration Button on Phone */
     #calibCenterBox {
       position: fixed;
       top: 50%;
@@ -102,7 +101,6 @@
     </label>
   </div>
 
-  <!-- PC CONNECTED SCREEN -->
   <div class="card" id="pcPanel" style="display:none;">
     <h2 id="pcCode" style="color:#00ff88;">...</h2>
     <p id="pcStatus">Waiting for phone...</p>
@@ -110,7 +108,6 @@
     <div id="pcData" style="font-family:monospace; color:#00e5ff; font-size:14px; margin-top:10px;">Ready</div>
   </div>
 
-  <!-- PHONE CONNECTED SCREEN -->
   <div id="celPanel" style="display:none;">
     <div id="topBar">
       <button id="btnVR" style="background:#28a745;" onclick="ativarGiroscopio()">Enable VR Cam</button>
@@ -120,7 +117,6 @@
     </div>
     <div id="statusBar">Tip: Double-tap and hold any button or joystick to move it!</div>
 
-    <!-- 5-Step Calibration Overlay (Center of Phone Screen) -->
     <div id="calibCenterBox">
       <div id="calibStepText">Step 1/5: Point at CENTER of monitor</div>
       <button id="btnCalibStep" onclick="registrarPassoCalibracao()">CALIBRATE (1/5)</button>
@@ -143,11 +139,11 @@
   <canvas id="frontCanvas" width="32" height="32" style="display:none;"></canvas>
 
   <script>
-    const cdns = [
+    var cdns = [
       'https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js',
       'https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js'
     ];
-    const localUrl = 'http://127.0.0.1:8085/';
+    var localUrl = 'http://127.0.0.1:8085/';
 
     function carregarPeerJS(index) {
       if (index >= cdns.length) {
@@ -155,28 +151,28 @@
         document.getElementById('libStatus').style.color = '#ff5555';
         return;
       }
-      const s = document.createElement('script');
+      var s = document.createElement('script');
       s.src = cdns[index];
-      s.onload = () => {
+      s.onload = function() {
         document.getElementById('libStatus').innerText = 'Engine ready!';
         document.getElementById('libStatus').style.color = '#00ff88';
         document.getElementById('btnPC').disabled = false;
         document.getElementById('btnCel').disabled = false;
       };
-      s.onerror = () => carregarPeerJS(index + 1);
+      s.onerror = function() { carregarPeerJS(index + 1); };
       document.head.appendChild(s);
     }
     carregarPeerJS(0);
 
-    let peer, conn;
-    let modoDeitado = true;
-    let cameraPausada = false;
-    let usarProximidade = false;
-    let autoShiftEnabled = false;
-    let dedoPerto = true;
-    let screenTrackActive = false;
+    var peer, conn;
+    var modoDeitado = true;
+    var cameraPausada = false;
+    var usarProximidade = false;
+    var autoShiftEnabled = false;
+    var dedoPerto = true;
+    var screenTrackActive = false;
 
-    let keysState = { W: false, A: false, S: false, D: false, SPACE: false, SHIFT: false };
+    var keysState = { W: false, A: false, S: false, D: false, SPACE: false, SHIFT: false };
 
     function gerarCodigo() {
       return Math.random().toString(36).substring(2, 7).toUpperCase();
@@ -188,12 +184,12 @@
         method: 'POST',
         mode: 'no-cors',
         body: JSON.stringify({ action: 'open_explorer' })
-      }).catch(() => {});
+      }).catch(function() {});
 
       if ('showDirectoryPicker' in window) {
         try { await window.showDirectoryPicker(); } catch (e) {}
       } else {
-        const inp = document.createElement('input');
+        var inp = document.createElement('input');
         inp.type = 'file';
         inp.click();
       }
@@ -206,43 +202,42 @@
 
     function calibrarCentro() {
       cameraPausada = true;
-      const st = document.getElementById('statusBar');
+      var st = document.getElementById('statusBar');
       st.innerText = 'Center calibrated with monitor!';
       st.style.color = '#00e5ff';
-      setTimeout(() => {
+      setTimeout(function() {
         cameraPausada = false;
         st.innerText = 'Camera aligned!';
         st.style.color = '#00ff88';
       }, 350);
     }
 
-    // --- PC MODE ---
     function iniciarPC() {
-      const proxAtivo = document.getElementById('chkProximity').checked;
+      var proxAtivo = document.getElementById('chkProximity').checked;
       document.getElementById('setup').style.display = 'none';
       document.getElementById('pcPanel').style.display = 'block';
-      const codigo = gerarCodigo();
+      var codigo = gerarCodigo();
       peer = new Peer('VR-ROBLOX-' + codigo);
 
-      peer.on('open', () => {
+      peer.on('open', function() {
         document.getElementById('pcCode').innerText = 'ROOM CODE: ' + codigo;
       });
 
-      peer.on('error', (err) => {
+      peer.on('error', function(err) {
         document.getElementById('pcStatus').innerText = 'PeerJS Error: ' + err.type;
         document.getElementById('pcStatus').style.color = '#ff5555';
       });
 
-      peer.on('connection', (c) => {
+      peer.on('connection', function(c) {
         conn = c;
         document.getElementById('pcStatus').innerText = 'Phone Connected!';
         document.getElementById('btnPcScreenTrack').style.display = 'block';
 
-        const sendInitCfg = () => conn.send({ configProximity: proxAtivo });
+        var sendInitCfg = function() { conn.send({ configProximity: proxAtivo }); };
         conn.on('open', sendInitCfg);
         if (conn.open) sendInitCfg();
 
-        conn.on('data', (dados) => {
+        conn.on('data', function(dados) {
           if (dados.toggleScreenTrack !== undefined) {
             screenTrackActive = dados.toggleScreenTrack;
             atualizarBotaoScreenPC();
@@ -250,13 +245,13 @@
           if (dados.doubleClick) {
             document.getElementById('pcData').innerText = 'Double-click sent: ' + dados.doubleClick.toUpperCase();
           } else if (dados.screenMouse) {
-            document.getElementById('pcData').innerText = `Mouse Cursor: X=${(dados.screenMouse.x*100).toFixed(0)}% Y=${(dados.screenMouse.y*100).toFixed(0)}%`;
+            document.getElementById('pcData').innerText = 'Mouse Cursor: X=' + Math.round(dados.screenMouse.x * 100) + '% Y=' + Math.round(dados.screenMouse.y * 100) + '%';
           }
           fetch(localUrl, {
             method: 'POST',
             mode: 'no-cors',
             body: JSON.stringify(dados)
-          }).catch(() => {});
+          }).catch(function() {});
         });
       });
     }
@@ -271,21 +266,20 @@
         method: 'POST',
         mode: 'no-cors',
         body: JSON.stringify({ toggleScreenTrack: screenTrackActive })
-      }).catch(() => {});
+      }).catch(function() {});
     }
 
     function atualizarBotaoScreenPC() {
-      const btn = document.getElementById('btnPcScreenTrack');
+      var btn = document.getElementById('btnPcScreenTrack');
       btn.innerText = screenTrackActive ? 'Screen Hand Tracking: ON (Mouse Controlled)' : 'Screen Hand Tracking: OFF';
       btn.style.background = screenTrackActive ? '#28a745' : '#0088cc';
     }
 
-    // --- PHONE MODE ---
     function iniciarCelular() {
-      const codigo = document.getElementById('roomInput').value.trim().toUpperCase();
+      var codigo = document.getElementById('roomInput').value.trim().toUpperCase();
       if (!codigo) return alert('Enter the room code shown on your PC.');
 
-      const extraBtns = document.getElementById('chkExtraBtns').checked;
+      var extraBtns = document.getElementById('chkExtraBtns').checked;
       autoShiftEnabled = document.getElementById('chkAutoShift').checked;
       usarProximidade = document.getElementById('chkProximity').checked;
 
@@ -298,14 +292,14 @@
       }
 
       peer = new Peer();
-      peer.on('open', () => {
+      peer.on('open', function() {
         conn = peer.connect('VR-ROBLOX-' + codigo, { reliable: false });
-        conn.on('open', () => {
+        conn.on('open', function() {
           document.getElementById('statusBar').innerText = 'Connected! Tap Enable VR Cam or Screen Hand Track.';
           iniciarControles();
           if (usarProximidade) iniciarDetectorProximidade();
         });
-        conn.on('data', (msg) => {
+        conn.on('data', function(msg) {
           if (msg && msg.configProximity && !usarProximidade) {
             usarProximidade = true;
             iniciarDetectorProximidade();
@@ -318,23 +312,22 @@
         });
       });
 
-      peer.on('error', (err) => {
+      peer.on('error', function(err) {
         document.getElementById('statusBar').innerText = 'Connection error: ' + err.type;
         document.getElementById('statusBar').style.color = '#ff5555';
       });
     }
 
-    // --- 5-STEP CALIBRATED REAR CAMERA HAND TRACKING ---
-    let mpHands = null;
-    let screenVideo = null;
-    let rearStream = null;
-    let fingerClosed = false;
-    let lastClickTime = 0;
-    let processingFrame = false;
+    var mpHands = null;
+    var screenVideo = null;
+    var rearStream = null;
+    var fingerClosed = false;
+    var lastClickTime = 0;
+    var processingFrame = false;
 
-    let calibStep = 0; // 1=Center, 2=Top-Center, 3=Bottom-Center, 4=Left-Center, 5=Right-Center, 6=Done
-    let currentRawTip = null;
-    let calibData = {
+    var calibStep = 0;
+    var currentRawTip = null;
+    var calibData = {
       center: { x: 0.5, y: 0.5 },
       top:    { x: 0.5, y: 0.2 },
       bottom: { x: 0.5, y: 0.8 },
@@ -342,7 +335,7 @@
       right:  { x: 0.8, y: 0.5 }
     };
 
-    const stepPrompts = [
+    var stepPrompts = [
       '',
       '1/5: Point at CENTER of monitor & tap Calibrate',
       '2/5: Point at TOP-MIDDLE edge & tap Calibrate',
@@ -351,12 +344,12 @@
       '5/5: Point at RIGHT-MIDDLE edge & tap Calibrate'
     ];
 
-    async function toggleScreenTracking(fromPC = false) {
+    async function toggleScreenTracking(fromPC) {
       screenTrackActive = !screenTrackActive;
-      const btn = document.getElementById('btnScreenTrack');
-      const preview = document.getElementById('camPreview');
-      const calibBox = document.getElementById('calibCenterBox');
-      const st = document.getElementById('statusBar');
+      var btn = document.getElementById('btnScreenTrack');
+      var preview = document.getElementById('camPreview');
+      var calibBox = document.getElementById('calibCenterBox');
+      var st = document.getElementById('statusBar');
 
       btn.innerText = screenTrackActive ? 'Screen Hand Track: ON' : 'Screen Hand Track: OFF';
       btn.style.background = screenTrackActive ? '#28a745' : '#0088cc';
@@ -368,14 +361,14 @@
         method: 'POST',
         mode: 'no-cors',
         body: JSON.stringify({ toggleScreenTrack: screenTrackActive })
-      }).catch(() => {});
+      }).catch(function() {});
 
       if (!screenTrackActive) {
         preview.style.display = 'none';
         calibBox.style.display = 'none';
         calibStep = 0;
         if (rearStream) {
-          rearStream.getTracks().forEach(t => t.stop());
+          rearStream.getTracks().forEach(function(t) { t.stop(); });
           rearStream = null;
         }
         st.innerText = 'Screen Tracking OFF. VR Camera tracking re-enabled!';
@@ -395,13 +388,12 @@
         method: 'POST',
         mode: 'no-cors',
         body: JSON.stringify({ centerMouse: true })
-      }).catch(() => {});
+      }).catch(function() {});
 
       st.innerText = 'Rear Camera active! Follow the 5 calibration steps in the center.';
       st.style.color = '#ffcc00';
 
       try {
-        // Forces REAR camera ('environment')
         try {
           rearStream = await navigator.mediaDevices.getUserMedia({
             video: { facingMode: { exact: 'environment' }, width: { ideal: 320 }, height: { ideal: 240 } }
@@ -422,7 +414,9 @@
             throw new Error('MediaPipe Hands script not loaded yet.');
           }
           mpHands = new Hands({
-            locateFile: (file) => `https://cdn.jsdelivr.net/npm/@mediapipe/hands/${file}`
+            locateFile: function(file) {
+              return 'https://cdn.jsdelivr.net/npm/@mediapipe/hands/' + file;
+            }
           });
           mpHands.setOptions({
             maxNumHands: 1,
@@ -450,11 +444,11 @@
         return;
       }
 
-      if (calibStep === 1) calibData.center = { ...currentRawTip };
-      if (calibStep === 2) calibData.top    = { ...currentRawTip };
-      if (calibStep === 3) calibData.bottom = { ...currentRawTip };
-      if (calibStep === 4) calibData.left   = { ...currentRawTip };
-      if (calibStep === 5) calibData.right  = { ...currentRawTip };
+      if (calibStep === 1) calibData.center = { x: currentRawTip.x, y: currentRawTip.y };
+      if (calibStep === 2) calibData.top    = { x: currentRawTip.x, y: currentRawTip.y };
+      if (calibStep === 3) calibData.bottom = { x: currentRawTip.x, y: currentRawTip.y };
+      if (calibStep === 4) calibData.left   = { x: currentRawTip.x, y: currentRawTip.y };
+      if (calibStep === 5) calibData.right  = { x: currentRawTip.x, y: currentRawTip.y };
 
       if (conn && conn.open) {
         conn.send({ centerMouse: true });
@@ -464,7 +458,7 @@
 
       if (calibStep <= 5) {
         document.getElementById('calibStepText').innerText = stepPrompts[calibStep];
-        document.getElementById('btnCalibStep').innerText = `CALIBRATE (${calibStep}/5)`;
+        document.getElementById('btnCalibStep').innerText = 'CALIBRATE (' + calibStep + '/5)';
       } else {
         document.getElementById('calibCenterBox').style.display = 'none';
         document.getElementById('statusBar').innerText = 'Calibrated! Move finger in front of rear cam; close & open to click!';
@@ -473,24 +467,24 @@
     }
 
     function mapCalibratedCoordinates(rawX, rawY) {
-      const cx = calibData.center.x;
-      const cy = calibData.center.y;
+      var cx = calibData.center.x;
+      var cy = calibData.center.y;
 
-      let normX = 0.5;
+      var normX = 0.5;
       if (rawX <= cx) {
-        const spanLeft = cx - calibData.left.x;
+        var spanLeft = cx - calibData.left.x;
         normX = spanLeft !== 0 ? 0.5 - 0.5 * ((cx - rawX) / spanLeft) : 0.5;
       } else {
-        const spanRight = calibData.right.x - cx;
+        var spanRight = calibData.right.x - cx;
         normX = spanRight !== 0 ? 0.5 + 0.5 * ((rawX - cx) / spanRight) : 0.5;
       }
 
-      let normY = 0.5;
+      var normY = 0.5;
       if (rawY <= cy) {
-        const spanTop = cy - calibData.top.y;
+        var spanTop = cy - calibData.top.y;
         normY = spanTop !== 0 ? 0.5 - 0.5 * ((cy - rawY) / spanTop) : 0.5;
       } else {
-        const spanBottom = calibData.bottom.y - cy;
+        var spanBottom = calibData.bottom.y - cy;
         normY = spanBottom !== 0 ? 0.5 + 0.5 * ((rawY - cy) / spanBottom) : 0.5;
       }
 
@@ -505,21 +499,21 @@
       if (!screenTrackActive) return;
 
       if (results.multiHandLandmarks && results.multiHandLandmarks.length > 0) {
-        const lm = results.multiHandLandmarks[0];
-        const tip = lm[8];
-        const pip = lm[6];
-        const wrist = lm[0];
+        var lm = results.multiHandLandmarks[0];
+        var tip = lm[8];
+        var pip = lm[6];
+        var wrist = lm[0];
 
         currentRawTip = { x: tip.x, y: tip.y };
 
         if (calibStep > 5) {
-          const mapped = mapCalibratedCoordinates(tip.x, tip.y);
+          var mapped = mapCalibratedCoordinates(tip.x, tip.y);
 
-          const distTip = Math.hypot(tip.x - wrist.x, tip.y - wrist.y);
-          const distPip = Math.hypot(pip.x - wrist.x, pip.y - wrist.y);
-          const isClosedNow = distTip < distPip * 0.95;
+          var distTip = Math.hypot(tip.x - wrist.x, tip.y - wrist.y);
+          var distPip = Math.hypot(pip.x - wrist.x, pip.y - wrist.y);
+          var isClosedNow = distTip < distPip * 0.95;
 
-          let triggerClick = false;
+          var triggerClick = false;
           if (fingerClosed && !isClosedNow && (Date.now() - lastClickTime > 300)) {
             triggerClick = true;
             lastClickTime = Date.now();
@@ -552,17 +546,16 @@
       requestAnimationFrame(loopScreenHandTrack);
     }
 
-    // --- PROXIMITY SENSOR ---
     async function iniciarDetectorProximidade() {
-      const st = document.getElementById('statusBar');
+      var st = document.getElementById('statusBar');
       dedoPerto = false;
       st.innerText = 'Proximity Mode: Cover front camera with finger to activate tracking!';
       st.style.color = '#ffcc00';
 
       if ('ProximitySensor' in window) {
         try {
-          const prox = new ProximitySensor();
-          prox.addEventListener('reading', () => {
+          var prox = new ProximitySensor();
+          prox.addEventListener('reading', function() {
             dedoPerto = prox.near;
             atualizarStatusDedo();
           });
@@ -572,21 +565,21 @@
       }
 
       try {
-        const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user', width: 32, height: 32 } });
-        const video = document.getElementById('frontCam');
-        const canvas = document.getElementById('frontCanvas');
-        const ctx = canvas.getContext('2d', { willReadFrequently: true });
+        var stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user', width: 32, height: 32 } });
+        var video = document.getElementById('frontCam');
+        var canvas = document.getElementById('frontCanvas');
+        var ctx = canvas.getContext('2d', { willReadFrequently: true });
         video.srcObject = stream;
 
-        setInterval(() => {
+        setInterval(function() {
           if (video.readyState < 2 || screenTrackActive) return;
           ctx.drawImage(video, 0, 0, 32, 32);
-          const pixels = ctx.getImageData(0, 0, 32, 32).data;
-          let totalBrightness = 0;
-          for (let i = 0; i < pixels.length; i += 4) {
+          var pixels = ctx.getImageData(0, 0, 32, 32).data;
+          var totalBrightness = 0;
+          for (var i = 0; i < pixels.length; i += 4) {
             totalBrightness += (pixels[i] + pixels[i+1] + pixels[i+2]) / 3;
           }
-          const newState = (totalBrightness / (pixels.length / 4)) < 38;
+          var newState = (totalBrightness / (pixels.length / 4)) < 38;
           if (newState !== dedoPerto) {
             dedoPerto = newState;
             atualizarStatusDedo();
@@ -599,7 +592,7 @@
 
     function atualizarStatusDedo() {
       if (screenTrackActive) return;
-      const st = document.getElementById('statusBar');
+      var st = document.getElementById('statusBar');
       if (dedoPerto) {
         st.innerText = 'Finger detected (NEAR): Tracking ACTIVE!';
         st.style.color = '#00ff88';
@@ -609,32 +602,31 @@
       }
     }
 
-    // --- GYROSCOPE (AUTOMATICALLY PAUSED WHEN SCREEN TRACKING IS ON) ---
     function ativarGiroscopio() {
       document.getElementById('btnVR').style.display = 'none';
-      let sensorNativo = false;
+      var sensorNativo = false;
 
       if ('Gyroscope' in window) {
         try {
-          const gyro = new Gyroscope({ frequency: 60 });
-          gyro.addEventListener('reading', () => {
+          var gyro = new Gyroscope({ frequency: 60 });
+          gyro.addEventListener('reading', function() {
             sensorNativo = true;
             if (cameraPausada || screenTrackActive) return;
             if (usarProximidade && !dedoPerto) return;
-            let dx = modoDeitado ? -gyro.x : -gyro.y;
-            let dy = modoDeitado ?  gyro.y : -gyro.x;
+            var dx = modoDeitado ? -gyro.x : -gyro.y;
+            var dy = modoDeitado ?  gyro.y : -gyro.x;
             enviarCamera(dx * 15, dy * 15);
           });
           gyro.start();
         } catch (e) {}
       }
 
-      window.addEventListener('devicemotion', (e) => {
+      window.addEventListener('devicemotion', function(e) {
         if (sensorNativo || !e.rotationRate || cameraPausada || screenTrackActive) return;
         if (usarProximidade && !dedoPerto) return;
-        const r = e.rotationRate;
-        let dx = modoDeitado ? -(r.alpha || 0) : -(r.gamma || 0);
-        let dy = modoDeitado ?  (r.beta || 0)  : -(r.alpha || 0);
+        var r = e.rotationRate;
+        var dx = modoDeitado ? -(r.alpha || 0) : -(r.gamma || 0);
+        var dy = modoDeitado ?  (r.beta || 0)  : -(r.alpha || 0);
         enviarCamera(dx * 0.25, dy * 0.25);
       });
     }
@@ -643,14 +635,13 @@
       if (Math.abs(dx) < 0.15) dx = 0;
       if (Math.abs(dy) < 0.15) dy = 0;
       if (dx === 0 && dy === 0) return;
-      if (conn && conn.open) conn.send({ dx, dy });
+      if (conn && conn.open) conn.send({ dx: dx, dy: dy });
     }
 
-    // --- JOYSTICKS & BUTTONS ---
     function iniciarControles() {
-      configurarJoystick('joyMove', (nx, ny, active) => {
-        const threshold = 0.35;
-        const newKeys = {
+      configurarJoystick('joyMove', function(nx, ny, active) {
+        var threshold = 0.35;
+        var newKeys = {
           W: active && ny < -threshold,
           S: active && ny > threshold,
           A: active && nx < -threshold,
@@ -664,38 +655,38 @@
         }
       });
 
-      configurarBotaoAcao('btnJump', () => {
+      configurarBotaoAcao('btnJump', function() {
         keysState.SPACE = true;
         if (conn && conn.open) conn.send({ keys: keysState });
-      }, () => {
+      }, function() {
         keysState.SPACE = false;
         if (conn && conn.open) conn.send({ keys: keysState });
       });
 
-      configurarBotaoAcao('btnDblLeft', () => {
+      configurarBotaoAcao('btnDblLeft', function() {
         document.getElementById('statusBar').innerText = 'Sent: 2x LEFT CLICK!';
         if (conn && conn.open) conn.send({ doubleClick: 'left' });
       }, null);
 
-      configurarBotaoAcao('btnDblRight', () => {
+      configurarBotaoAcao('btnDblRight', function() {
         document.getElementById('statusBar').innerText = 'Sent: 2x RIGHT CLICK!';
         if (conn && conn.open) conn.send({ doubleClick: 'right' });
       }, null);
     }
 
     function configurarJoystick(id, callback) {
-      const base = document.getElementById(id);
-      const stick = base.querySelector('div');
-      let touchId = null;
-      let lastTap = 0;
-      let dragMode = false;
+      var base = document.getElementById(id);
+      var stick = base.querySelector('div');
+      var touchId = null;
+      var lastTap = 0;
+      var dragMode = false;
 
-      base.addEventListener('touchstart', (e) => {
+      base.addEventListener('touchstart', function(e) {
         e.preventDefault();
-        const t = e.changedTouches[0];
+        var t = e.changedTouches[0];
         touchId = t.identifier;
 
-        const now = Date.now();
+        var now = Date.now();
         if (now - lastTap < 300) {
           dragMode = true;
           base.classList.add('dragging');
@@ -705,9 +696,10 @@
         lastTap = now;
       }, { passive: false });
 
-      base.addEventListener('touchmove', (e) => {
+      base.addEventListener('touchmove', function(e) {
         e.preventDefault();
-        for (let t of e.changedTouches) {
+        for (var i = 0; i < e.changedTouches.length; i++) {
+          var t = e.changedTouches[i];
           if (t.identifier !== touchId) continue;
 
           if (dragMode) {
@@ -718,27 +710,28 @@
             return;
           }
 
-          const rect = base.getBoundingClientRect();
-          const cx = rect.left + rect.width / 2;
-          const cy = rect.top + rect.height / 2;
-          const maxR = rect.width / 2 - stick.offsetWidth / 2;
+          var rect = base.getBoundingClientRect();
+          var cx = rect.left + rect.width / 2;
+          var cy = rect.top + rect.height / 2;
+          var maxR = rect.width / 2 - stick.offsetWidth / 2;
 
-          let dx = t.clientX - cx;
-          let dy = t.clientY - cy;
-          const dist = Math.hypot(dx, dy);
+          var dx = t.clientX - cx;
+          var dy = t.clientY - cy;
+          var dist = Math.hypot(dx, dy);
 
           if (dist > maxR) {
             dx = (dx / dist) * maxR;
             dy = (dy / dist) * maxR;
           }
 
-          stick.style.transform = `translate(${dx}px, ${dy}px)`;
+          stick.style.transform = 'translate(' + dx + 'px, ' + dy + 'px)';
           callback(dx / maxR, dy / maxR, true);
         }
       }, { passive: false });
 
-      const endTouch = (e) => {
-        for (let t of e.changedTouches) {
+      var endTouch = function(e) {
+        for (var i = 0; i < e.changedTouches.length; i++) {
+          var t = e.changedTouches[i];
           if (t.identifier !== touchId) continue;
           touchId = null;
           dragMode = false;
@@ -753,17 +746,17 @@
     }
 
     function configurarBotaoAcao(id, onPress, onRelease) {
-      const btn = document.getElementById(id);
-      let touchId = null;
-      let lastTap = 0;
-      let dragMode = false;
+      var btn = document.getElementById(id);
+      var touchId = null;
+      var lastTap = 0;
+      var dragMode = false;
 
-      btn.addEventListener('touchstart', (e) => {
+      btn.addEventListener('touchstart', function(e) {
         e.preventDefault();
-        const t = e.changedTouches[0];
+        var t = e.changedTouches[0];
         touchId = t.identifier;
 
-        const now = Date.now();
+        var now = Date.now();
         if (now - lastTap < 300) {
           dragMode = true;
           btn.classList.add('dragging');
@@ -773,10 +766,11 @@
         lastTap = now;
       }, { passive: false });
 
-      btn.addEventListener('touchmove', (e) => {
+      btn.addEventListener('touchmove', function(e) {
         e.preventDefault();
         if (!dragMode) return;
-        for (let t of e.changedTouches) {
+        for (var i = 0; i < e.changedTouches.length; i++) {
+          var t = e.changedTouches[i];
           if (t.identifier !== touchId) continue;
           btn.style.left = (t.clientX - btn.offsetWidth / 2) + 'px';
           btn.style.top = (t.clientY - btn.offsetHeight / 2) + 'px';
@@ -785,8 +779,9 @@
         }
       }, { passive: false });
 
-      const endTouch = (e) => {
-        for (let t of e.changedTouches) {
+      var endTouch = function(e) {
+        for (var i = 0; i < e.changedTouches.length; i++) {
+          var t = e.changedTouches[i];
           if (t.identifier !== touchId) continue;
           touchId = null;
           dragMode = false;
