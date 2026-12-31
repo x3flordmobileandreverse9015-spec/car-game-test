@@ -4,14 +4,15 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Ponte VR WebXR -> Roblox</title>
-  <script src="https://unpkg.com"></script>
+  <script src="https://jsdelivr.net"></script>
   <style>
     body { font-family: sans-serif; background: #121212; color: #fff; text-align: center; padding: 20px; }
     .card { background: #1e1e1e; padding: 20px; border-radius: 12px; max-width: 400px; margin: 15px auto; }
     button { background: #007bff; color: white; border: none; padding: 12px 20px; border-radius: 8px; font-size: 16px; cursor: pointer; width: 100%; margin-top: 10px; }
     button:disabled { background: #555; }
     input { padding: 10px; font-size: 18px; text-align: center; width: 80%; border-radius: 8px; border: none; margin-top: 10px; text-transform: uppercase; }
-    #status { color: #00ff88; font-weight: bold; margin-top: 15px; }
+    #status { color: #00ff88; font-weight: bold; margin-top: 15px; font-size: 20px; }
+    #erro { color: #ff5555; font-size: 14px; margin-top: 10px; }
     #data { font-family: monospace; font-size: 14px; color: #aaa; margin-top: 10px; }
   </style>
 </head>
@@ -26,7 +27,8 @@
   </div>
 
   <div class="card" id="panel" style="display:none;">
-    <div id="status">Aguardando...</div>
+    <div id="status">Conectando ao servidor...</div>
+    <div id="erro"></div>
     <button id="btnVR" style="display:none;" onclick="ativarSensores()">Ativar WebXR / Giroscópio</button>
     <div id="data">Yaw: 0 | Pitch: 0</div>
   </div>
@@ -34,6 +36,7 @@
   <script>
     let peer, conn;
     const statusEl = document.getElementById('status');
+    const erroEl = document.getElementById('erro');
     const dataEl = document.getElementById('data');
     const localUrl = 'http://127.0.0';
 
@@ -41,20 +44,35 @@
       return Math.random().toString(36).substring(2, 7).toUpperCase();
     }
 
+    function verificarPeerJS() {
+      if (typeof Peer === 'undefined') {
+        erroEl.innerText = 'Erro: Biblioteca PeerJS não carregou. Verifique o link no código.';
+        return false;
+      }
+      return true;
+    }
+
     // --- MODO PC ---
     function iniciarPC() {
+      if (!verificarPeerJS()) return;
       document.getElementById('setup').style.display = 'none';
       document.getElementById('panel').style.display = 'block';
+
       const codigo = gerarCodigo();
-      peer = new Peer('VR-ROBLOX-' + codigo);
+      peer = new Peer('VR-ROBLOX-' + codigo, { debug: 1 });
 
       peer.on('open', () => {
-        statusEl.innerText = 'CÓDIGO DA SALA: ' + codigo;
+        erroEl.innerText = '';
+        statusEl.innerText = 'CÓDIGO: ' + codigo;
+      });
+
+      peer.on('error', (err) => {
+        erroEl.innerText = 'Erro PeerJS: ' + err.type;
       });
 
       peer.on('connection', (c) => {
         conn = c;
-        statusEl.innerText = 'Celular Conectado! Enviando ao PowerShell...';
+        statusEl.innerText = 'Celular Conectado!';
         conn.on('data', (dados) => {
           dataEl.innerText = `Yaw: ${dados.yaw.toFixed(1)}° | Pitch: ${dados.pitch.toFixed(1)}°`;
           fetch(localUrl, {
@@ -68,6 +86,7 @@
 
     // --- MODO CELULAR ---
     function iniciarCelular() {
+      if (!verificarPeerJS()) return;
       const codigo = document.getElementById('roomInput').value.trim().toUpperCase();
       if (!codigo) return alert('Digite o código exibido no PC.');
 
@@ -75,13 +94,18 @@
       document.getElementById('panel').style.display = 'block';
       statusEl.innerText = 'Conectando ao PC...';
 
-      peer = new Peer();
+      peer = new Peer({ debug: 1 });
       peer.on('open', () => {
         conn = peer.connect('VR-ROBLOX-' + codigo, { reliable: false });
         conn.on('open', () => {
+          erroEl.innerText = '';
           statusEl.innerText = 'Conectado ao PC!';
           document.getElementById('btnVR').style.display = 'block';
         });
+      });
+
+      peer.on('error', (err) => {
+        erroEl.innerText = 'Erro PeerJS: ' + err.type;
       });
     }
 
@@ -106,7 +130,7 @@
           session.requestAnimationFrame(onXRFrame);
           return;
         } catch (e) {
-          console.log('WebXR falhou, usando fallback de giroscópio:', e);
+          console.log('WebXR falhou, usando fallback:', e);
         }
       }
 
