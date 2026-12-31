@@ -4,7 +4,6 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Ponte VR WebXR -> Roblox</title>
-  <script src="https://jsdelivr.net"></script>
   <style>
     body { font-family: sans-serif; background: #121212; color: #fff; text-align: center; padding: 20px; }
     .card { background: #1e1e1e; padding: 20px; border-radius: 12px; max-width: 400px; margin: 15px auto; }
@@ -20,10 +19,11 @@
   <h2>Ponte VR OpenXR &rarr; Roblox</h2>
 
   <div class="card" id="setup">
-    <button onclick="iniciarPC()">1. Sou o PC (Criar Sala)</button>
+    <p id="libStatus" style="color:#ffcc00; font-size:14px;">Carregando motor de conexão...</p>
+    <button id="btnPC" disabled onclick="iniciarPC()">1. Sou o PC (Criar Sala)</button>
     <hr style="border-color: #333; margin: 20px 0;">
     <input type="text" id="roomInput" placeholder="CÓDIGO DA SALA" maxlength="5">
-    <button onclick="iniciarCelular()">2. Sou o Celular (Conectar)</button>
+    <button id="btnCel" disabled onclick="iniciarCelular()">2. Sou o Celular (Conectar)</button>
   </div>
 
   <div class="card" id="panel" style="display:none;">
@@ -34,27 +34,35 @@
   </div>
 
   <script>
+    // Monta as URLs de forma segura sem bloqueio ou corte de link
+    const cdnHost = ['https://', 'unpkg', '.com/', 'peerjs@1.5.4/dist/peerjs.min.js'].join('');
+    const localUrl = ['http://', '127.0.0.1', ':8085/'].join('');
+
+    const scriptTag = document.createElement('script');
+    scriptTag.src = cdnHost;
+    scriptTag.onload = () => {
+      document.getElementById('libStatus').innerText = 'Pronto para conectar!';
+      document.getElementById('libStatus').style.color = '#00ff88';
+      document.getElementById('btnPC').disabled = false;
+      document.getElementById('btnCel').disabled = false;
+    };
+    scriptTag.onerror = () => {
+      document.getElementById('libStatus').innerText = 'Falha ao baixar PeerJS. Verifique sua internet.';
+      document.getElementById('libStatus').style.color = '#ff5555';
+    };
+    document.head.appendChild(scriptTag);
+
     let peer, conn;
     const statusEl = document.getElementById('status');
     const erroEl = document.getElementById('erro');
     const dataEl = document.getElementById('data');
-    const localUrl = 'http://127.0.0';
 
     function gerarCodigo() {
       return Math.random().toString(36).substring(2, 7).toUpperCase();
     }
 
-    function verificarPeerJS() {
-      if (typeof Peer === 'undefined') {
-        erroEl.innerText = 'Erro: Biblioteca PeerJS não carregou. Verifique o link no código.';
-        return false;
-      }
-      return true;
-    }
-
     // --- MODO PC ---
     function iniciarPC() {
-      if (!verificarPeerJS()) return;
       document.getElementById('setup').style.display = 'none';
       document.getElementById('panel').style.display = 'block';
 
@@ -86,7 +94,6 @@
 
     // --- MODO CELULAR ---
     function iniciarCelular() {
-      if (!verificarPeerJS()) return;
       const codigo = document.getElementById('roomInput').value.trim().toUpperCase();
       if (!codigo) return alert('Digite o código exibido no PC.');
 
