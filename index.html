@@ -6,15 +6,15 @@
   <title>Controle VR + Half Ragdoll</title>
   <style>
     * { box-sizing: border-box; }
-    body { font-family: sans-serif; background: #121212; color: #fff; margin: 0; padding: 15px; width: 100vw; height: 100vh; overflow: hidden; }
-    .card { background: #1e1e1e; padding: 20px; border-radius: 12px; max-width: 420px; margin: 10px auto; text-align: center; }
+    body { font-family: sans-serif; background: #121212; color: #fff; margin: 0; padding: 15px; width: 100vw; height: 100vh; overflow-y: auto; }
+    .card { background: #1e1e1e; padding: 20px; border-radius: 12px; max-width: 440px; margin: 10px auto; text-align: center; }
     button { background: #007bff; color: white; border: none; padding: 12px 16px; border-radius: 8px; font-size: 15px; cursor: pointer; width: 100%; margin-top: 10px; font-weight: bold; }
     button:disabled { background: #555; }
     input[type="text"] { padding: 10px; font-size: 18px; text-align: center; width: 80%; border-radius: 8px; border: none; margin-top: 10px; text-transform: uppercase; }
-    .toggle-box { background: #262626; border: 1px solid #444; padding: 12px; border-radius: 8px; margin-top: 15px; text-align: left; display: flex; align-items: center; gap: 10px; cursor: pointer; }
+    .toggle-box { background: #262626; border: 1px solid #444; padding: 12px; border-radius: 8px; margin-top: 12px; text-align: left; display: flex; align-items: center; gap: 10px; cursor: pointer; }
     .toggle-box input { width: 22px; height: 22px; accent-color: #00ff88; flex-shrink: 0; }
     
-    #celPanel { position: fixed; inset: 0; touch-action: none; user-select: none; -webkit-user-select: none; }
+    #celPanel { position: fixed; inset: 0; touch-action: none; user-select: none; -webkit-user-select: none; overflow: hidden; }
     #topBar { display: flex; gap: 6px; justify-content: center; flex-wrap: wrap; position: relative; z-index: 10; padding-top: 10px; }
     #topBar button { width: auto; padding: 8px 12px; font-size: 12px; margin: 0; }
     #statusBar { font-size: 12px; color: #00ff88; text-align: center; margin-top: 5px; padding: 0 10px; }
@@ -31,6 +31,7 @@
 
     #btnJump { width: 85px; height: 85px; background: rgba(255, 165, 0, 0.25); border: 2px solid #ffa500; color: #fff; font-size: 14px; right: 25px; bottom: 30px; }
     #btnJump:active { background: rgba(255, 165, 0, 0.7); }
+    #usbGuide { background: #2b2200; border: 1px solid #ffcc00; color: #ffeb99; padding: 12px; border-radius: 8px; margin-top: 12px; font-size: 13px; text-align: left; display: none; }
   </style>
 </head>
 <body>
@@ -40,6 +41,23 @@
     <p id="libStatus" style="color:#ffcc00; font-size:13px;">Carregando conexão...</p>
 
     <button id="btnPC" disabled onclick="iniciarPC()">1. Sou o PC (Criar Sala)</button>
+    <button style="background:#6f42c1;" onclick="conectarPorCaboPC()">Conectar por Celular (Abrir File Explorer)</button>
+    
+    <div id="usbGuide">
+      <strong>Passo a passo no Windows:</strong><br>
+      1. O File Explorer será aberto na janela do sistema.<br>
+      2. No menu esquerdo ou na barra, clique em <strong>Este Computador</strong> e abra o ícone do seu <strong>Celular</strong> para confirmar a conexão USB.<br>
+      3. No celular, ative <strong>Ancoragem USB (Tethering)</strong> nas configurações de rede para latência mínima.
+    </div>
+
+    <label class="toggle-box">
+      <input type="checkbox" id="chkProximity">
+      <div>
+        <strong style="color:#ffcc00; font-size:13px;">PAUSAR TRACKING SE DEDO SAIR DA CÂMERA</strong><br>
+        <span style="font-size:11px; color:#ccc;">(Sensor de Proximidade / Câmera Frontal): só envia movimento enquanto o dedo estiver cobrindo a parte frontal (perto); se detectar distante, pausa o tracking.</span>
+      </div>
+    </label>
+
     <hr style="border-color: #333; margin: 15px 0;">
 
     <input type="text" id="roomInput" placeholder="CÓDIGO DA SALA" maxlength="5">
@@ -49,7 +67,7 @@
       <input type="checkbox" id="chkRagdoll">
       <div>
         <strong style="color:#00ff88; font-size:13px;">EXCLUSIVO PARA CERTOS JOGOS ROBLOX</strong><br>
-        <span style="font-size:11px; color:#ccc;">Modo Half Ragdoll: adiciona 2 joysticks extras para controlar as mãos sem bagunçar a câmera.</span>
+        <span style="font-size:11px; color:#ccc;">Modo Half Ragdoll: adiciona 2 joysticks extras (Mão Esq = segura Clique Esq + arrasta; Mão Dir = segura Clique Dir + arrasta).</span>
       </div>
     </label>
   </div>
@@ -86,6 +104,9 @@
     </div>
   </div>
 
+  <video id="frontCam" playsinline autoplay muted style="display:none;"></video>
+  <canvas id="frontCanvas" width="32" height="32" style="display:none;"></canvas>
+
   <script>
     const cdns = [
       'https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js',
@@ -116,12 +137,34 @@
     let modoDeitado = true;
     let cameraPausada = false;
     let maoAtiva = false;
+    let usarProximidade = false;
+    let dedoPerto = true;
 
     let keysState = { W: false, A: false, S: false, D: false, SPACE: false };
-    let handDelta = { hx: 0, hy: 0 };
+    let handDelta = { hx: 0, hy: 0, hand: 'none' };
 
     function gerarCodigo() {
       return Math.random().toString(36).substring(2, 7).toUpperCase();
+    }
+
+    async function conectarPorCaboPC() {
+      document.getElementById('usbGuide').style.display = 'block';
+      // Aciona o seletor nativo do Windows (File Explorer) e pede ao servidor local para abrir "Este Computador"
+      fetch(localUrl, {
+        method: 'POST',
+        mode: 'no-cors',
+        body: JSON.stringify({ action: 'open_explorer' })
+      }).catch(() => {});
+
+      if ('showDirectoryPicker' in window) {
+        try {
+          await window.showDirectoryPicker();
+        } catch (e) {}
+      } else {
+        const inp = document.createElement('input');
+        inp.type = 'file';
+        inp.click();
+      }
     }
 
     function alternarOrientacao() {
@@ -131,7 +174,7 @@
 
     function calibrarCentro() {
       cameraPausada = true;
-      handDelta = { hx: 0, hy: 0 };
+      handDelta = { hx: 0, hy: 0, hand: 'none' };
       const st = document.getElementById('statusBar');
       st.innerText = 'Centro calibrado com o monitor!';
       st.style.color = '#00e5ff';
@@ -143,6 +186,7 @@
     }
 
     function iniciarPC() {
+      const proxAtivo = document.getElementById('chkProximity').checked;
       document.getElementById('setup').style.display = 'none';
       document.getElementById('pcPanel').style.display = 'block';
       const codigo = gerarCodigo();
@@ -160,6 +204,14 @@
       peer.on('connection', (c) => {
         conn = c;
         document.getElementById('pcStatus').innerText = 'Celular Conectado!';
+        // Envia a configuração escolhida no PC para o celular
+        conn.on('open', () => {
+          conn.send({ configProximity: proxAtivo });
+        });
+        if (conn.open) {
+          conn.send({ configProximity: proxAtivo });
+        }
+
         conn.on('data', (dados) => {
           document.getElementById('pcData').innerText = 'Recebendo dados em tempo real...';
           fetch(localUrl, {
@@ -176,6 +228,7 @@
       if (!codigo) return alert('Digite o código exibido no PC.');
 
       const modoRagdoll = document.getElementById('chkRagdoll').checked;
+      usarProximidade = document.getElementById('chkProximity').checked;
 
       document.getElementById('setup').style.display = 'none';
       document.getElementById('celPanel').style.display = 'block';
@@ -191,6 +244,13 @@
         conn.on('open', () => {
           document.getElementById('statusBar').innerText = 'Conectado! Ative a câmera VR acima.';
           iniciarControles();
+          if (usarProximidade) iniciarDetectorProximidade();
+        });
+        conn.on('data', (msg) => {
+          if (msg && msg.configProximity && !usarProximidade) {
+            usarProximidade = true;
+            iniciarDetectorProximidade();
+          }
         });
       });
 
@@ -198,6 +258,67 @@
         document.getElementById('statusBar').innerText = 'Erro de conexão: ' + err.type;
         document.getElementById('statusBar').style.color = '#ff5555';
       });
+    }
+
+    // --- DETECTOR DE PROXIMIDADE (SENSOR NATIVO + CÂMERA FRONTAL COBERTA PELO DEDO) ---
+    async function iniciarDetectorProximidade() {
+      const st = document.getElementById('statusBar');
+      dedoPerto = false;
+      st.innerText = 'Modo Proximidade: Cubra a câmera frontal com o dedo para ativar o tracking!';
+      st.style.color = '#ffcc00';
+
+      // 1. Tenta Sensor de Proximidade nativo do celular
+      if ('ProximitySensor' in window) {
+        try {
+          const prox = new ProximitySensor();
+          prox.addEventListener('reading', () => {
+            dedoPerto = prox.near;
+            atualizarStatusDedo();
+          });
+          prox.start();
+          return;
+        } catch (e) {}
+      }
+
+      // 2. Fallback inteligente: mede luminosidade na câmera frontal (quando o dedo tapa a lente, fica escuro/avermelhado)
+      try {
+        const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user', width: 32, height: 32 } });
+        const video = document.getElementById('frontCam');
+        const canvas = document.getElementById('frontCanvas');
+        const ctx = canvas.getContext('2d', { willReadFrequently: true });
+        video.srcObject = stream;
+
+        setInterval(() => {
+          if (video.readyState < 2) return;
+          ctx.drawImage(video, 0, 0, 32, 32);
+          const pixels = ctx.getImageData(0, 0, 32, 32).data;
+          let brilhoTotal = 0;
+          for (let i = 0; i < pixels.length; i += 4) {
+            brilhoTotal += (pixels[i] + pixels[i+1] + pixels[i+2]) / 3;
+          }
+          const brilhoMedio = brilhoTotal / (pixels.length / 4);
+          // Brilho abaixo de 38 indica que o dedo está cobrindo a câmera frontal (perto)
+          const novoEstado = brilhoMedio < 38;
+          if (novoEstado !== dedoPerto) {
+            dedoPerto = novoEstado;
+            atualizarStatusDedo();
+          }
+        }, 120);
+      } catch (e) {
+        dedoPerto = true;
+        st.innerText = 'Permissão de câmera negada: tracking liberado normalmente.';
+      }
+    }
+
+    function atualizarStatusDedo() {
+      const st = document.getElementById('statusBar');
+      if (dedoPerto) {
+        st.innerText = 'Dedo detectado (PERTO): Tracking ATIVO!';
+        st.style.color = '#00ff88';
+      } else {
+        st.innerText = 'Distante (sem dedo na câmera): Tracking PAUSADO!';
+        st.style.color = '#ff5555';
+      }
     }
 
     function ativarGiroscopio() {
@@ -210,6 +331,7 @@
           gyro.addEventListener('reading', () => {
             sensorNativo = true;
             if (cameraPausada || maoAtiva) return;
+            if (usarProximidade && !dedoPerto) return;
             let dx = modoDeitado ? -gyro.x : -gyro.y;
             let dy = modoDeitado ?  gyro.y : -gyro.x;
             enviarCamera(dx * 15, dy * 15);
@@ -220,6 +342,7 @@
 
       window.addEventListener('devicemotion', (e) => {
         if (sensorNativo || !e.rotationRate || cameraPausada || maoAtiva) return;
+        if (usarProximidade && !dedoPerto) return;
         const r = e.rotationRate;
         let dx = modoDeitado ? -(r.alpha || 0) : -(r.gamma || 0);
         let dy = modoDeitado ?  (r.beta || 0)  : -(r.alpha || 0);
@@ -252,17 +375,23 @@
 
       configurarJoystick('joyHandL', (nx, ny, ativo) => {
         maoAtiva = ativo;
-        handDelta = { hx: nx, hy: ny };
+        handDelta = { hx: nx, hy: ny, hand: ativo ? 'left' : 'none' };
+        if (!ativo && conn && conn.open) {
+          conn.send({ handRelease: 'left' });
+        }
       });
 
       configurarJoystick('joyHandR', (nx, ny, ativo) => {
         maoAtiva = ativo;
-        handDelta = { hx: nx, hy: ny };
+        handDelta = { hx: nx, hy: ny, hand: ativo ? 'right' : 'none' };
+        if (!ativo && conn && conn.open) {
+          conn.send({ handRelease: 'right' });
+        }
       });
 
       setInterval(() => {
-        if (maoAtiva && (Math.abs(handDelta.hx) > 0.1 || Math.abs(handDelta.hy) > 0.1)) {
-          if (conn && conn.open) conn.send({ hx: handDelta.hx, hy: handDelta.hy });
+        if (maoAtiva && handDelta.hand !== 'none') {
+          if (conn && conn.open) conn.send({ hx: handDelta.hx, hy: handDelta.hy, hand: handDelta.hand });
         }
       }, 25);
 
@@ -285,6 +414,8 @@
         if (agora - lastTap < 300) {
           dragMode = true;
           base.classList.add('dragging');
+        } else {
+          callback(0, 0, true);
         }
         lastTap = agora;
       }, { passive: false });
