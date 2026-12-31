@@ -1,4 +1,35 @@
-height: 85px; background: rgba(255, 165, 0, 0.25); border: 2px solid #ffa500; color: #fff; font-size: 14px; right: 25px; bottom: 30px; }
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>Controle VR + Half Ragdoll</title>
+  <style>
+    * { box-sizing: border-box; }
+    body { font-family: sans-serif; background: #121212; color: #fff; margin: 0; padding: 15px; width: 100vw; height: 100vh; overflow: hidden; }
+    .card { background: #1e1e1e; padding: 20px; border-radius: 12px; max-width: 420px; margin: 10px auto; text-align: center; }
+    button { background: #007bff; color: white; border: none; padding: 12px 16px; border-radius: 8px; font-size: 15px; cursor: pointer; width: 100%; margin-top: 10px; font-weight: bold; }
+    button:disabled { background: #555; }
+    input[type="text"] { padding: 10px; font-size: 18px; text-align: center; width: 80%; border-radius: 8px; border: none; margin-top: 10px; text-transform: uppercase; }
+    .toggle-box { background: #262626; border: 1px solid #444; padding: 12px; border-radius: 8px; margin-top: 15px; text-align: left; display: flex; align-items: center; gap: 10px; cursor: pointer; }
+    .toggle-box input { width: 22px; height: 22px; accent-color: #00ff88; flex-shrink: 0; }
+    
+    #celPanel { position: fixed; inset: 0; touch-action: none; user-select: none; -webkit-user-select: none; }
+    #topBar { display: flex; gap: 6px; justify-content: center; flex-wrap: wrap; position: relative; z-index: 10; padding-top: 10px; }
+    #topBar button { width: auto; padding: 8px 12px; font-size: 12px; margin: 0; }
+    #statusBar { font-size: 12px; color: #00ff88; text-align: center; margin-top: 5px; padding: 0 10px; }
+
+    .draggable { position: fixed; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-weight: bold; touch-action: none; }
+    .dragging { border: 3px dashed #ffcc00 !important; box-shadow: 0 0 15px rgba(255, 204, 0, 0.6); z-index: 999; }
+
+    .joy-base { width: 120px; height: 120px; background: rgba(255, 255, 255, 0.08); border: 2px solid rgba(255, 255, 255, 0.3); }
+    .joy-stick { width: 48px; height: 48px; background: rgba(0, 170, 255, 0.8); border-radius: 50%; position: absolute; pointer-events: none; }
+    .joy-label { position: absolute; top: -20px; font-size: 11px; color: #aaa; pointer-events: none; white-space: nowrap; }
+
+    .hand-base { width: 95px; height: 95px; background: rgba(0, 255, 136, 0.08); border: 2px solid rgba(0, 255, 136, 0.4); }
+    .hand-stick { width: 38px; height: 38px; background: rgba(0, 255, 136, 0.8); border-radius: 50%; position: absolute; pointer-events: none; }
+
+    #btnJump { width: 85px; height: 85px; background: rgba(255, 165, 0, 0.25); border: 2px solid #ffa500; color: #fff; font-size: 14px; right: 25px; bottom: 30px; }
     #btnJump:active { background: rgba(255, 165, 0, 0.7); }
   </style>
 </head>
@@ -29,7 +60,7 @@ height: 85px; background: rgba(255, 165, 0, 0.25); border: 2px solid #ffa500; co
     <div id="pcData" style="font-family:monospace; color:#00e5ff; font-size:14px;">Pronto</div>
   </div>
 
-  <div class="card" id="celPanel" style="display:none; background:transparent; padding:0; max-width:none; margin:0;">
+  <div id="celPanel" style="display:none;">
     <div id="topBar">
       <button id="btnVR" style="background:#28a745;" onclick="ativarGiroscopio()">Ativar Câmera VR</button>
       <button style="background:#ff9800; color:#000;" onclick="calibrarCentro()">Calibrar Centro</button>
@@ -56,22 +87,30 @@ height: 85px; background: rgba(255, 165, 0, 0.25); border: 2px solid #ffa500; co
   </div>
 
   <script>
-    const cdnHost = ['https://', 'unpkg', '.com/', 'peerjs@1.5.4/dist/peerjs.min.js'].join('');
-    const localUrl = ['http://', '127.0.0.1', ':8085/'].join('');
+    const cdns = [
+      'https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js',
+      'https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js'
+    ];
+    const localUrl = 'http://127.0.0.1:8085/';
 
-    const scriptTag = document.createElement('script');
-    scriptTag.src = cdnHost;
-    scriptTag.onload = () => {
-      document.getElementById('libStatus').innerText = 'Motor pronto!';
-      document.getElementById('libStatus').style.color = '#00ff88';
-      document.getElementById('btnPC').disabled = false;
-      document.getElementById('btnCel').disabled = false;
-    };
-    scriptTag.onerror = () => {
-      document.getElementById('libStatus').innerText = 'Erro ao carregar PeerJS.';
-      document.getElementById('libStatus').style.color = '#ff5555';
-    };
-    document.head.appendChild(scriptTag);
+    function carregarPeerJS(index) {
+      if (index >= cdns.length) {
+        document.getElementById('libStatus').innerText = 'Falha ao carregar PeerJS. Verifique a internet.';
+        document.getElementById('libStatus').style.color = '#ff5555';
+        return;
+      }
+      const s = document.createElement('script');
+      s.src = cdns[index];
+      s.onload = () => {
+        document.getElementById('libStatus').innerText = 'Motor pronto!';
+        document.getElementById('libStatus').style.color = '#00ff88';
+        document.getElementById('btnPC').disabled = false;
+        document.getElementById('btnCel').disabled = false;
+      };
+      s.onerror = () => carregarPeerJS(index + 1);
+      document.head.appendChild(s);
+    }
+    carregarPeerJS(0);
 
     let peer, conn;
     let modoDeitado = true;
@@ -113,6 +152,11 @@ height: 85px; background: rgba(255, 165, 0, 0.25); border: 2px solid #ffa500; co
         document.getElementById('pcCode').innerText = 'CÓDIGO: ' + codigo;
       });
 
+      peer.on('error', (err) => {
+        document.getElementById('pcStatus').innerText = 'Erro PeerJS: ' + err.type;
+        document.getElementById('pcStatus').style.color = '#ff5555';
+      });
+
       peer.on('connection', (c) => {
         conn = c;
         document.getElementById('pcStatus').innerText = 'Celular Conectado!';
@@ -148,6 +192,11 @@ height: 85px; background: rgba(255, 165, 0, 0.25); border: 2px solid #ffa500; co
           document.getElementById('statusBar').innerText = 'Conectado! Ative a câmera VR acima.';
           iniciarControles();
         });
+      });
+
+      peer.on('error', (err) => {
+        document.getElementById('statusBar').innerText = 'Erro de conexão: ' + err.type;
+        document.getElementById('statusBar').style.color = '#ff5555';
       });
     }
 
@@ -238,7 +287,7 @@ height: 85px; background: rgba(255, 165, 0, 0.25); border: 2px solid #ffa500; co
           base.classList.add('dragging');
         }
         lastTap = agora;
-      });
+      }, { passive: false });
 
       base.addEventListener('touchmove', (e) => {
         e.preventDefault();
@@ -270,7 +319,7 @@ height: 85px; background: rgba(255, 165, 0, 0.25); border: 2px solid #ffa500; co
           stick.style.transform = `translate(${dx}px, ${dy}px)`;
           callback(dx / maxR, dy / maxR, true);
         }
-      });
+      }, { passive: false });
 
       const endTouch = (e) => {
         for (let t of e.changedTouches) {
@@ -307,7 +356,7 @@ height: 85px; background: rgba(255, 165, 0, 0.25); border: 2px solid #ffa500; co
           if (conn && conn.open) conn.send({ keys: keysState });
         }
         lastTap = agora;
-      });
+      }, { passive: false });
 
       btn.addEventListener('touchmove', (e) => {
         e.preventDefault();
@@ -319,7 +368,7 @@ height: 85px; background: rgba(255, 165, 0, 0.25); border: 2px solid #ffa500; co
           btn.style.right = 'auto';
           btn.style.bottom = 'auto';
         }
-      });
+      }, { passive: false });
 
       const endTouch = (e) => {
         for (let t of e.changedTouches) {
