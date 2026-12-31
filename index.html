@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Ponte VR -> Roblox</title>
+  <title>Ponte VR Suave -> Roblox</title>
   <style>
     body { font-family: sans-serif; background: #121212; color: #fff; text-align: center; padding: 20px; }
     .card { background: #1e1e1e; padding: 20px; border-radius: 12px; max-width: 400px; margin: 15px auto; }
@@ -12,15 +12,14 @@
     input { padding: 12px; font-size: 20px; text-align: center; width: 80%; border-radius: 8px; border: none; margin-top: 10px; text-transform: uppercase; }
     #status { color: #00ff88; font-weight: bold; margin-top: 15px; font-size: 20px; }
     #diag { color: #ffcc00; font-size: 13px; margin-top: 8px; }
-    #erro { color: #ff5555; font-size: 14px; margin-top: 10px; }
-    #data { font-family: monospace; font-size: 18px; color: #00e5ff; margin-top: 15px; background: #111; padding: 10px; border-radius: 8px; }
+    #data { font-family: monospace; font-size: 16px; color: #00e5ff; margin-top: 15px; background: #111; padding: 10px; border-radius: 8px; }
   </style>
 </head>
 <body>
-  <h2>Ponte VR &rarr; Roblox</h2>
+  <h2>Ponte VR Suave &rarr; Roblox</h2>
 
   <div class="card" id="setup">
-    <p id="libStatus" style="color:#ffcc00; font-size:14px;">Carregando motor de conexão...</p>
+    <p id="libStatus" style="color:#ffcc00; font-size:14px;">Carregando...</p>
     <button id="btnPC" disabled onclick="iniciarPC()">1. Sou o PC (Criar Sala)</button>
     <hr style="border-color: #333; margin: 20px 0;">
     <input type="text" id="roomInput" placeholder="CÓDIGO DA SALA" maxlength="5">
@@ -30,9 +29,9 @@
   <div class="card" id="panel" style="display:none;">
     <div id="status">Conectando...</div>
     <div id="diag"></div>
-    <div id="erro"></div>
-    <button id="btnVR" style="display:none; background:#28a745;" onclick="ativarSensores()">ATIVAR SENSORES AGORA</button>
-    <div id="data">Yaw: 0.0° | Pitch: 0.0°</div>
+    <button id="btnVR" style="display:none; background:#28a745;" onclick="ativarGiroscopio()">INICIAR GIROSCÓPIO</button>
+    <button id="btnModo" style="display:none; background:#444;" onclick="alternarOrientacao()">Modo: Celular Deitado (VR)</button>
+    <div id="data">Vel X: 0.0 | Vel Y: 0.0</div>
   </div>
 
   <script>
@@ -42,26 +41,26 @@
     const scriptTag = document.createElement('script');
     scriptTag.src = cdnHost;
     scriptTag.onload = () => {
-      document.getElementById('libStatus').innerText = 'Pronto para conectar!';
+      document.getElementById('libStatus').innerText = 'Pronto!';
       document.getElementById('libStatus').style.color = '#00ff88';
       document.getElementById('btnPC').disabled = false;
       document.getElementById('btnCel').disabled = false;
     };
-    scriptTag.onerror = () => {
-      document.getElementById('libStatus').innerText = 'Erro de rede ao carregar PeerJS.';
-      document.getElementById('libStatus').style.color = '#ff5555';
-    };
     document.head.appendChild(scriptTag);
 
     let peer, conn;
-    let sensorAtivo = false;
+    let modoDeitado = true; // true = paisagem (óculos VR), false = em pé
     const statusEl = document.getElementById('status');
     const diagEl = document.getElementById('diag');
-    const erroEl = document.getElementById('erro');
     const dataEl = document.getElementById('data');
 
     function gerarCodigo() {
       return Math.random().toString(36).substring(2, 7).toUpperCase();
+    }
+
+    function alternarOrientacao() {
+      modoDeitado = !modoDeitado;
+      document.getElementById('btnModo').innerText = modoDeitado ? 'Modo: Celular Deitado (VR)' : 'Modo: Celular Em Pé';
     }
 
     // --- MODO PC ---
@@ -74,19 +73,13 @@
 
       peer.on('open', () => {
         statusEl.innerText = 'CÓDIGO: ' + codigo;
-        diagEl.innerText = 'Digite este código no celular.';
-      });
-
-      peer.on('error', (err) => {
-        erroEl.innerText = 'Erro PeerJS: ' + err.type;
       });
 
       peer.on('connection', (c) => {
         conn = c;
         statusEl.innerText = 'Celular Conectado!';
-        diagEl.innerText = 'Repassando dados para o PowerShell (porta 8085)...';
         conn.on('data', (dados) => {
-          dataEl.innerText = `Yaw: ${dados.yaw.toFixed(1)}° | Pitch: ${dados.pitch.toFixed(1)}°`;
+          dataEl.innerText = `Mov X: ${dados.dx.toFixed(2)} | Mov Y: ${dados.dy.toFixed(2)}`;
           fetch(localUrl, {
             method: 'POST',
             mode: 'no-cors',
@@ -99,11 +92,11 @@
     // --- MODO CELULAR ---
     function iniciarCelular() {
       const codigo = document.getElementById('roomInput').value.trim().toUpperCase();
-      if (!codigo) return alert('Digite o código exibido no PC.');
+      if (!codigo) return alert('Digite o código.');
 
       document.getElementById('setup').style.display = 'none';
       document.getElementById('panel').style.display = 'block';
-      statusEl.innerText = 'Conectando ao PC...';
+      statusEl.innerText = 'Conectando...';
 
       peer = new Peer();
       peer.on('open', () => {
@@ -111,66 +104,52 @@
         conn.on('open', () => {
           statusEl.innerText = 'Conectado ao PC!';
           document.getElementById('btnVR').style.display = 'block';
+          document.getElementById('btnModo').style.display = 'block';
         });
-      });
-
-      peer.on('error', (err) => {
-        erroEl.innerText = 'Erro PeerJS: ' + err.type;
       });
     }
 
-    async function ativarSensores() {
+    function ativarGiroscopio() {
       document.getElementById('btnVR').style.display = 'none';
-      erroEl.innerText = '';
-      diagEl.innerText = 'Iniciando sensores do aparelho...';
+      let usandoSensorNativo = false;
 
-      // 1. Tenta API Moderna do Android/Chrome (AbsoluteOrientationSensor)
-      if ('AbsoluteOrientationSensor' in window) {
+      // 1. Tenta API direta do Giroscópio (sem bússola, sem gimbal lock)
+      if ('Gyroscope' in window) {
         try {
-          const sensor = new AbsoluteOrientationSensor({ frequency: 60 });
-          sensor.addEventListener('reading', () => {
-            sensorAtivo = true;
-            diagEl.innerText = 'Sensor ativo: AbsoluteOrientation (60Hz)';
-            const q = sensor.quaternion;
-            const sinp = 2 * (q[3] * q[0] - q[1] * q[2]);
-            const pitch = Math.abs(sinp) >= 1 ? Math.sign(sinp) * 90 : Math.asin(sinp) * (180 / Math.PI);
-            const siny = 2 * (q[3] * q[2] + q[0] * q[1]);
-            const cosy = 1 - 2 * (q[1] * q[1] + q[2] * q[2]);
-            const yaw = Math.atan2(siny, cosy) * (180 / Math.PI);
-            enviarDados(yaw, pitch);
+          const gyro = new Gyroscope({ frequency: 60 });
+          gyro.addEventListener('reading', () => {
+            usandoSensorNativo = true;
+            diagEl.innerText = 'Giroscópio Puro Ativo (60Hz)';
+            // Converte radianos/s para movimento suave
+            let dx = modoDeitado ? -gyro.x : -gyro.y;
+            let dy = modoDeitado ? -gyro.y : -gyro.x;
+            enviarMovimento(dx * 15, dy * 15);
           });
-          sensor.addEventListener('error', (e) => {
-            console.log('Sensor moderno falhou:', e.error);
-          });
-          sensor.start();
+          gyro.start();
         } catch (e) {}
       }
 
-      // 2. Ativa simultaneamente os eventos padrão do navegador como garantia
-      const lerOrientacao = (e) => {
-        if (e.alpha !== null && e.beta !== null) {
-          sensorAtivo = true;
-          diagEl.innerText = 'Sensor ativo: DeviceOrientation';
-          enviarDados(e.alpha, e.beta);
-        }
-      };
-
-      window.addEventListener('deviceorientationabsolute', lerOrientacao);
-      window.addEventListener('deviceorientation', lerOrientacao);
-
-      // 3. Verifica após 1.5s se algum sensor respondeu
-      setTimeout(() => {
-        if (!sensorAtivo) {
-          erroEl.innerText = 'BLOQUEADO: O navegador impediu o acesso aos sensores. Clique no ícone de cadeado/ajustes ao lado do endereço do site e ative "Sensores de movimento".';
-          document.getElementById('btnVR').style.display = 'block';
-        }
-      }, 1500);
+      // 2. Fallback via rotationRate (velocidade de giro pura)
+      window.addEventListener('devicemotion', (e) => {
+        if (usandoSensorNativo || !e.rotationRate) return;
+        diagEl.innerText = 'Giroscópio Motion Ativo';
+        const r = e.rotationRate;
+        // r.alpha = giro em torno da tela | r.beta = inclinação | r.gamma = rotação lateral
+        let dx = modoDeitado ? -(r.alpha || 0) : -(r.gamma || 0);
+        let dy = modoDeitado ? -(r.beta || 0)  : -(r.alpha || 0);
+        enviarMovimento(dx * 0.25, dy * 0.25);
+      });
     }
 
-    function enviarDados(yaw, pitch) {
-      dataEl.innerText = `Yaw: ${yaw.toFixed(1)}° | Pitch: ${pitch.toFixed(1)}°`;
+    function enviarMovimento(dx, dy) {
+      // Ignora ruído parado na mesa
+      if (Math.abs(dx) < 0.15) dx = 0;
+      if (Math.abs(dy) < 0.15) dy = 0;
+      if (dx === 0 && dy === 0) return;
+
+      dataEl.innerText = `Mov X: ${dx.toFixed(2)} | Mov Y: ${dy.toFixed(2)}`;
       if (conn && conn.open) {
-        conn.send({ yaw, pitch });
+        conn.send({ dx, dy });
       }
     }
   </script>
