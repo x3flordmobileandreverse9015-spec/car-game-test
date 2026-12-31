@@ -1,37 +1,58 @@
-<!DOCTYPE html>
-<html lang="pt-BR">
-<head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Ponte VR Suave -> Roblox</title>
-  <style>
-    body { font-family: sans-serif; background: #121212; color: #fff; text-align: center; padding: 20px; }
-    .card { background: #1e1e1e; padding: 20px; border-radius: 12px; max-width: 400px; margin: 15px auto; }
-    button { background: #007bff; color: white; border: none; padding: 14px 20px; border-radius: 8px; font-size: 16px; cursor: pointer; width: 100%; margin-top: 10px; font-weight: bold; }
-    button:disabled { background: #555; }
-    input { padding: 12px; font-size: 20px; text-align: center; width: 80%; border-radius: 8px; border: none; margin-top: 10px; text-transform: uppercase; }
-    #status { color: #00ff88; font-weight: bold; margin-top: 15px; font-size: 20px; }
-    #diag { color: #ffcc00; font-size: 13px; margin-top: 8px; }
-    #data { font-family: monospace; font-size: 16px; color: #00e5ff; margin-top: 15px; background: #111; padding: 10px; border-radius: 8px; }
+height: 85px; background: rgba(255, 165, 0, 0.25); border: 2px solid #ffa500; color: #fff; font-size: 14px; right: 25px; bottom: 30px; }
+    #btnJump:active { background: rgba(255, 165, 0, 0.7); }
   </style>
 </head>
 <body>
-  <h2>Ponte VR Suave &rarr; Roblox</h2>
 
   <div class="card" id="setup">
-    <p id="libStatus" style="color:#ffcc00; font-size:14px;">Carregando...</p>
+    <h3 style="margin-top:0;">Ponte VR &rarr; Roblox</h3>
+    <p id="libStatus" style="color:#ffcc00; font-size:13px;">Carregando conexão...</p>
+
     <button id="btnPC" disabled onclick="iniciarPC()">1. Sou o PC (Criar Sala)</button>
-    <hr style="border-color: #333; margin: 20px 0;">
+    <hr style="border-color: #333; margin: 15px 0;">
+
     <input type="text" id="roomInput" placeholder="CÓDIGO DA SALA" maxlength="5">
     <button id="btnCel" disabled onclick="iniciarCelular()">2. Sou o Celular (Conectar)</button>
+
+    <label class="toggle-box">
+      <input type="checkbox" id="chkRagdoll">
+      <div>
+        <strong style="color:#00ff88; font-size:13px;">EXCLUSIVO PARA CERTOS JOGOS ROBLOX</strong><br>
+        <span style="font-size:11px; color:#ccc;">Modo Half Ragdoll: adiciona 2 joysticks extras para controlar as mãos sem bagunçar a câmera.</span>
+      </div>
+    </label>
   </div>
 
-  <div class="card" id="panel" style="display:none;">
-    <div id="status">Conectando...</div>
-    <div id="diag"></div>
-    <button id="btnVR" style="display:none; background:#28a745;" onclick="ativarGiroscopio()">INICIAR GIROSCÓPIO</button>
-    <button id="btnModo" style="display:none; background:#444;" onclick="alternarOrientacao()">Modo: Celular Deitado (VR)</button>
-    <div id="data">Vel X: 0.0 | Vel Y: 0.0</div>
+  <div class="card" id="pcPanel" style="display:none;">
+    <h2 id="pcCode" style="color:#00ff88;">...</h2>
+    <p id="pcStatus">Aguardando celular...</p>
+    <div id="pcData" style="font-family:monospace; color:#00e5ff; font-size:14px;">Pronto</div>
+  </div>
+
+  <div class="card" id="celPanel" style="display:none; background:transparent; padding:0; max-width:none; margin:0;">
+    <div id="topBar">
+      <button id="btnVR" style="background:#28a745;" onclick="ativarGiroscopio()">Ativar Câmera VR</button>
+      <button style="background:#ff9800; color:#000;" onclick="calibrarCentro()">Calibrar Centro</button>
+      <button id="btnModo" style="background:#444;" onclick="alternarOrientacao()">Deitado (VR)</button>
+    </div>
+    <div id="statusBar">Dica: Dê 2 toques e segure em um botão para movê-lo!</div>
+
+    <div id="joyMove" class="draggable joy-base" style="left: 25px; bottom: 30px;">
+      <span class="joy-label">ANDAR (WASD)</span>
+      <div class="joy-stick"></div>
+    </div>
+
+    <div id="btnJump" class="draggable">PULAR</div>
+
+    <div id="joyHandL" class="draggable hand-base" style="display:none; left: 165px; bottom: 25px;">
+      <span class="joy-label" style="color:#00ff88;">MÃO ESQ</span>
+      <div class="hand-stick"></div>
+    </div>
+
+    <div id="joyHandR" class="draggable hand-base" style="display:none; right: 125px; bottom: 25px;">
+      <span class="joy-label" style="color:#00ff88;">MÃO DIR</span>
+      <div class="hand-stick"></div>
+    </div>
   </div>
 
   <script>
@@ -41,18 +62,24 @@
     const scriptTag = document.createElement('script');
     scriptTag.src = cdnHost;
     scriptTag.onload = () => {
-      document.getElementById('libStatus').innerText = 'Pronto!';
+      document.getElementById('libStatus').innerText = 'Motor pronto!';
       document.getElementById('libStatus').style.color = '#00ff88';
       document.getElementById('btnPC').disabled = false;
       document.getElementById('btnCel').disabled = false;
     };
+    scriptTag.onerror = () => {
+      document.getElementById('libStatus').innerText = 'Erro ao carregar PeerJS.';
+      document.getElementById('libStatus').style.color = '#ff5555';
+    };
     document.head.appendChild(scriptTag);
 
     let peer, conn;
-    let modoDeitado = true; // true = paisagem (óculos VR), false = em pé
-    const statusEl = document.getElementById('status');
-    const diagEl = document.getElementById('diag');
-    const dataEl = document.getElementById('data');
+    let modoDeitado = true;
+    let cameraPausada = false;
+    let maoAtiva = false;
+
+    let keysState = { W: false, A: false, S: false, D: false, SPACE: false };
+    let handDelta = { hx: 0, hy: 0 };
 
     function gerarCodigo() {
       return Math.random().toString(36).substring(2, 7).toUpperCase();
@@ -60,26 +87,37 @@
 
     function alternarOrientacao() {
       modoDeitado = !modoDeitado;
-      document.getElementById('btnModo').innerText = modoDeitado ? 'Modo: Celular Deitado (VR)' : 'Modo: Celular Em Pé';
+      document.getElementById('btnModo').innerText = modoDeitado ? 'Deitado (VR)' : 'Em Pé';
     }
 
-    // --- MODO PC ---
+    function calibrarCentro() {
+      cameraPausada = true;
+      handDelta = { hx: 0, hy: 0 };
+      const st = document.getElementById('statusBar');
+      st.innerText = 'Centro calibrado com o monitor!';
+      st.style.color = '#00e5ff';
+      setTimeout(() => {
+        cameraPausada = false;
+        st.innerText = 'Câmera alinhada! (2 toques + segurar para mover botões)';
+        st.style.color = '#00ff88';
+      }, 350);
+    }
+
     function iniciarPC() {
       document.getElementById('setup').style.display = 'none';
-      document.getElementById('panel').style.display = 'block';
-
+      document.getElementById('pcPanel').style.display = 'block';
       const codigo = gerarCodigo();
       peer = new Peer('VR-ROBLOX-' + codigo);
 
       peer.on('open', () => {
-        statusEl.innerText = 'CÓDIGO: ' + codigo;
+        document.getElementById('pcCode').innerText = 'CÓDIGO: ' + codigo;
       });
 
       peer.on('connection', (c) => {
         conn = c;
-        statusEl.innerText = 'Celular Conectado!';
+        document.getElementById('pcStatus').innerText = 'Celular Conectado!';
         conn.on('data', (dados) => {
-          dataEl.innerText = `Mov X: ${dados.dx.toFixed(2)} | Mov Y: ${dados.dy.toFixed(2)}`;
+          document.getElementById('pcData').innerText = 'Recebendo dados em tempo real...';
           fetch(localUrl, {
             method: 'POST',
             mode: 'no-cors',
@@ -89,68 +127,213 @@
       });
     }
 
-    // --- MODO CELULAR ---
     function iniciarCelular() {
       const codigo = document.getElementById('roomInput').value.trim().toUpperCase();
-      if (!codigo) return alert('Digite o código.');
+      if (!codigo) return alert('Digite o código exibido no PC.');
+
+      const modoRagdoll = document.getElementById('chkRagdoll').checked;
 
       document.getElementById('setup').style.display = 'none';
-      document.getElementById('panel').style.display = 'block';
-      statusEl.innerText = 'Conectando...';
+      document.getElementById('celPanel').style.display = 'block';
+
+      if (modoRagdoll) {
+        document.getElementById('joyHandL').style.display = 'flex';
+        document.getElementById('joyHandR').style.display = 'flex';
+      }
 
       peer = new Peer();
       peer.on('open', () => {
         conn = peer.connect('VR-ROBLOX-' + codigo, { reliable: false });
         conn.on('open', () => {
-          statusEl.innerText = 'Conectado ao PC!';
-          document.getElementById('btnVR').style.display = 'block';
-          document.getElementById('btnModo').style.display = 'block';
+          document.getElementById('statusBar').innerText = 'Conectado! Ative a câmera VR acima.';
+          iniciarControles();
         });
       });
     }
 
     function ativarGiroscopio() {
       document.getElementById('btnVR').style.display = 'none';
-      let usandoSensorNativo = false;
+      let sensorNativo = false;
 
-      // 1. Tenta API direta do Giroscópio (sem bússola, sem gimbal lock)
       if ('Gyroscope' in window) {
         try {
           const gyro = new Gyroscope({ frequency: 60 });
           gyro.addEventListener('reading', () => {
-            usandoSensorNativo = true;
-            diagEl.innerText = 'Giroscópio Puro Ativo (60Hz)';
-            // Converte radianos/s para movimento suave
+            sensorNativo = true;
+            if (cameraPausada || maoAtiva) return;
             let dx = modoDeitado ? -gyro.x : -gyro.y;
-            let dy = modoDeitado ? -gyro.y : -gyro.x;
-            enviarMovimento(dx * 15, dy * 15);
+            let dy = modoDeitado ?  gyro.y : -gyro.x;
+            enviarCamera(dx * 15, dy * 15);
           });
           gyro.start();
         } catch (e) {}
       }
 
-      // 2. Fallback via rotationRate (velocidade de giro pura)
       window.addEventListener('devicemotion', (e) => {
-        if (usandoSensorNativo || !e.rotationRate) return;
-        diagEl.innerText = 'Giroscópio Motion Ativo';
+        if (sensorNativo || !e.rotationRate || cameraPausada || maoAtiva) return;
         const r = e.rotationRate;
-        // r.alpha = giro em torno da tela | r.beta = inclinação | r.gamma = rotação lateral
         let dx = modoDeitado ? -(r.alpha || 0) : -(r.gamma || 0);
-        let dy = modoDeitado ? -(r.beta || 0)  : -(r.alpha || 0);
-        enviarMovimento(dx * 0.25, dy * 0.25);
+        let dy = modoDeitado ?  (r.beta || 0)  : -(r.alpha || 0);
+        enviarCamera(dx * 0.25, dy * 0.25);
       });
     }
 
-    function enviarMovimento(dx, dy) {
-      // Ignora ruído parado na mesa
+    function enviarCamera(dx, dy) {
       if (Math.abs(dx) < 0.15) dx = 0;
       if (Math.abs(dy) < 0.15) dy = 0;
       if (dx === 0 && dy === 0) return;
+      if (conn && conn.open) conn.send({ dx, dy });
+    }
 
-      dataEl.innerText = `Mov X: ${dx.toFixed(2)} | Mov Y: ${dy.toFixed(2)}`;
-      if (conn && conn.open) {
-        conn.send({ dx, dy });
-      }
+    function iniciarControles() {
+      configurarJoystick('joyMove', (nx, ny) => {
+        const limiar = 0.35;
+        const novasTeclas = {
+          W: ny < -limiar,
+          S: ny > limiar,
+          A: nx < -limiar,
+          D: nx > limiar,
+          SPACE: keysState.SPACE
+        };
+        if (JSON.stringify(novasTeclas) !== JSON.stringify(keysState)) {
+          keysState = novasTeclas;
+          if (conn && conn.open) conn.send({ keys: keysState });
+        }
+      });
+
+      configurarJoystick('joyHandL', (nx, ny, ativo) => {
+        maoAtiva = ativo;
+        handDelta = { hx: nx, hy: ny };
+      });
+
+      configurarJoystick('joyHandR', (nx, ny, ativo) => {
+        maoAtiva = ativo;
+        handDelta = { hx: nx, hy: ny };
+      });
+
+      setInterval(() => {
+        if (maoAtiva && (Math.abs(handDelta.hx) > 0.1 || Math.abs(handDelta.hy) > 0.1)) {
+          if (conn && conn.open) conn.send({ hx: handDelta.hx, hy: handDelta.hy });
+        }
+      }, 25);
+
+      configurarBotaoPulo('btnJump');
+    }
+
+    function configurarJoystick(id, callback) {
+      const base = document.getElementById(id);
+      const stick = base.querySelector('div');
+      let touchId = null;
+      let lastTap = 0;
+      let dragMode = false;
+
+      base.addEventListener('touchstart', (e) => {
+        e.preventDefault();
+        const t = e.changedTouches[0];
+        touchId = t.identifier;
+
+        const agora = Date.now();
+        if (agora - lastTap < 300) {
+          dragMode = true;
+          base.classList.add('dragging');
+        }
+        lastTap = agora;
+      });
+
+      base.addEventListener('touchmove', (e) => {
+        e.preventDefault();
+        for (let t of e.changedTouches) {
+          if (t.identifier !== touchId) continue;
+
+          if (dragMode) {
+            base.style.left = (t.clientX - base.offsetWidth / 2) + 'px';
+            base.style.top = (t.clientY - base.offsetHeight / 2) + 'px';
+            base.style.right = 'auto';
+            base.style.bottom = 'auto';
+            return;
+          }
+
+          const rect = base.getBoundingClientRect();
+          const cx = rect.left + rect.width / 2;
+          const cy = rect.top + rect.height / 2;
+          const maxR = rect.width / 2 - stick.offsetWidth / 2;
+
+          let dx = t.clientX - cx;
+          let dy = t.clientY - cy;
+          const dist = Math.hypot(dx, dy);
+
+          if (dist > maxR) {
+            dx = (dx / dist) * maxR;
+            dy = (dy / dist) * maxR;
+          }
+
+          stick.style.transform = `translate(${dx}px, ${dy}px)`;
+          callback(dx / maxR, dy / maxR, true);
+        }
+      });
+
+      const endTouch = (e) => {
+        for (let t of e.changedTouches) {
+          if (t.identifier !== touchId) continue;
+          touchId = null;
+          dragMode = false;
+          base.classList.remove('dragging');
+          stick.style.transform = 'translate(0px, 0px)';
+          callback(0, 0, false);
+        }
+      };
+
+      base.addEventListener('touchend', endTouch);
+      base.addEventListener('touchcancel', endTouch);
+    }
+
+    function configurarBotaoPulo(id) {
+      const btn = document.getElementById(id);
+      let touchId = null;
+      let lastTap = 0;
+      let dragMode = false;
+
+      btn.addEventListener('touchstart', (e) => {
+        e.preventDefault();
+        const t = e.changedTouches[0];
+        touchId = t.identifier;
+
+        const agora = Date.now();
+        if (agora - lastTap < 300) {
+          dragMode = true;
+          btn.classList.add('dragging');
+        } else {
+          keysState.SPACE = true;
+          if (conn && conn.open) conn.send({ keys: keysState });
+        }
+        lastTap = agora;
+      });
+
+      btn.addEventListener('touchmove', (e) => {
+        e.preventDefault();
+        if (!dragMode) return;
+        for (let t of e.changedTouches) {
+          if (t.identifier !== touchId) continue;
+          btn.style.left = (t.clientX - btn.offsetWidth / 2) + 'px';
+          btn.style.top = (t.clientY - btn.offsetHeight / 2) + 'px';
+          btn.style.right = 'auto';
+          btn.style.bottom = 'auto';
+        }
+      });
+
+      const endTouch = (e) => {
+        for (let t of e.changedTouches) {
+          if (t.identifier !== touchId) continue;
+          touchId = null;
+          dragMode = false;
+          btn.classList.remove('dragging');
+          keysState.SPACE = false;
+          if (conn && conn.open) conn.send({ keys: keysState });
+        }
+      };
+
+      btn.addEventListener('touchend', endTouch);
+      btn.addEventListener('touchcancel', endTouch);
     }
   </script>
 </body>
